@@ -25,7 +25,7 @@ jobs:
     strategy: &platforms
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-26-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps: &build
       - name: Recheck visibility after waiting for a runner
@@ -49,6 +49,11 @@ jobs:
       - run: cargo test --locked
       - run: cargo check --locked --no-default-features
       - run: cargo build --locked --release
+      - name: Build the Apple silicon slice for the universal app
+        if: github.job == 'release' && runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo build --locked --release --target aarch64-apple-darwin
       - name: Package and upload to the selected draft
         if: github.job == 'release'
         shell: bash
@@ -58,6 +63,8 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
             python scripts/package.py --upload
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            python3 scripts/package.py --universal --upload
           else
             python3 scripts/package.py --upload
           fi

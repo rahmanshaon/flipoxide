@@ -14,10 +14,13 @@ from urllib.request import Request, urlopen
 import zipfile
 
 
-def package(binary, version, host):
+def package(binary, version, host, universal=False):
     """Bundle the program, documentation and both licenses for its platform."""
     dest = binary.parent
-    name = f"flipoxide-{version}-{host}"
+    if universal and host != "x86_64-apple-darwin":
+        raise ValueError("Use an Intel Mac and build both macOS targets")
+    target = "universal-apple-darwin" if universal else host
+    name = f"flipoxide-{version}-{target}"
     with tempfile.TemporaryDirectory(dir=dest) as temp:
         root = Path(temp) / name
         root.mkdir()
@@ -26,7 +29,13 @@ def package(binary, version, host):
         if host.endswith("-apple-darwin"):
             bundle = root / "Flipoxide.app/Contents"
             (bundle / "MacOS").mkdir(parents=True)
-            shutil.copy(binary, bundle / "MacOS/flipoxide")
+            app = bundle / "MacOS/flipoxide"
+            if universal:
+                arm = dest.parent / "aarch64-apple-darwin/release/flipoxide"
+                subprocess.run(["lipo", "-create", binary, arm, "-output", app], check=True)
+                subprocess.run(["lipo", app, "-verify_arch", "x86_64", "arm64"], check=True)
+            else:
+                shutil.copy(binary, app)
             (bundle / "Info.plist").write_bytes(plistlib.dumps({
                 "CFBundleExecutable": "flipoxide",
                 "CFBundleIdentifier": "com.github.rahmanshaon.flipoxide",
@@ -36,6 +45,9 @@ def package(binary, version, host):
                 "CFBundleVersion": version,
                 "NSHighResolutionCapable": True,
             }))
+            if universal:
+                subprocess.run(["codesign", "--force", "--sign", "-", bundle.parent], check=True)
+                subprocess.run(["codesign", "--verify", "--strict", bundle.parent], check=True)
         else:
             shutil.copy(binary, root)
         if "-windows-" in host:
@@ -84,6 +96,7 @@ def upload(archive, version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--universal", action="store_true", help="combine Intel and Apple silicon builds")
     parser.add_argument("--upload", action="store_true", help="attach to a draft in Actions")
     args = parser.parse_args()
     metadata = json.loads(subprocess.check_output(
@@ -94,7 +107,8 @@ def main():
         ["rustc", "-vV"], text=True
     ).splitlines() if line.startswith("host:"))
     binary = "flipoxide.exe" if "-windows-" in host else "flipoxide"
-    archive = package(Path(metadata["target_directory"]) / "release" / binary, version, host)
+    archive = package(Path(metadata["target_directory"]) / "release" / binary,
+                      version, host, universal=args.universal)
     print(archive)
     if args.upload:
         upload(archive, version)
