@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
+    /// Saved local calendar targets.
+    pub targets: Vec<crate::engine::countdown::Target>,
     /// Palette selection.
     pub theme: Theme,
     /// Display geometry.

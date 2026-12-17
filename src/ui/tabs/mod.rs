@@ -1,4 +1,5 @@
 //! Views for the seven navigation destinations.
 pub mod clock_tab;
+pub mod countdown_tab;
 pub mod stopwatch_tab;
 pub mod timer_tab;

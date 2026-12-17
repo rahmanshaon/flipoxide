@@ -1,4 +1,5 @@
 //! Desktop shell and navigation.
+use crate::engine::countdown::Countdown;
 use crate::engine::stopwatch::Stopwatch;
 use crate::engine::timer::Timers;
 use crate::ui::tabs;
@@ -17,6 +18,7 @@ pub struct Flipoxide {
     watch: Stopwatch,
     timers: Timers,
     notice: String,
+    countdown: Countdown,
     settings: Settings,
     saved: Settings,
 }
@@ -31,6 +33,7 @@ impl Flipoxide {
             watch: Stopwatch::default(),
             timers: Timers::default(),
             notice: String::new(),
+            countdown: Countdown::new(Local::now()),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -60,6 +63,7 @@ impl eframe::App for Flipoxide {
                 });
             });
         }
+        self.countdown.tick(wall);
         egui::TopBottomPanel::top("navigation").show(ctx, |ui| {
             if let Some(tab) = tab_bar::show(ui, self.tab) {
                 self.tab = tab;
@@ -71,6 +75,9 @@ impl eframe::App for Flipoxide {
             }
             Tab::Stopwatch => tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now),
             Tab::Timer => tabs::timer_tab::show(ui, &mut self.timers, &self.settings, now),
+            Tab::Countdown => {
+                tabs::countdown_tab::show(ui, &mut self.countdown, &mut self.settings, wall)
+            }
             Tab::Settings => {
                 for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
                     if ui
