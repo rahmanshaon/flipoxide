@@ -83,7 +83,10 @@ pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings, instant: bool) -
     } else {
         egui::FontFamily::Monospace
     };
-    let font = egui::FontId::new((r.height() * 1.02).min(450.), family);
+    // Limit rasterization cost on large, high-DPI displays.
+    let target_size = r.height() * 1.02;
+    let font = egui::FontId::new(target_size.min(340. / ui.ctx().pixels_per_point()), family);
+    let zoom = target_size / font.size;
     let draw = |n: u8, top: bool, scale: f32, shade: f32| {
         if scale < 0.005 {
             return;
@@ -111,10 +114,10 @@ pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings, instant: bool) -
         }
         let mut g = p.layout_no_wrap(n.to_string(), font.clone(), digit);
         let center = g.mesh_bounds.center();
-        if scale < 1. {
+        if scale < 1. || zoom > 1. {
             for row in &mut Arc::make_mut(&mut g).rows {
                 for v in &mut row.visuals.mesh.vertices {
-                    v.pos.y = center.y + (v.pos.y - center.y) * scale;
+                    v.pos = center + (v.pos - center) * vec2(zoom, zoom * scale);
                 }
             }
         }

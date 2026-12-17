@@ -97,6 +97,7 @@ pub fn show(ui: &mut Ui, s: &mut Settings, now: DateTime<Local>) {
     });
     if let Some(i) = remove {
         s.alarms.remove(i);
+        crate::ui::components::toast::notify(ui.ctx(), "Alarm removed");
     }
 }
 

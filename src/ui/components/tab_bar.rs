@@ -108,74 +108,128 @@ fn icon(ui: &Ui, tab: Tab, c: Pos2, color: Color32) {
     }
 }
 
-/// Return the clicked destination. Narrow windows use a scrollable strip.
-pub fn show(ui: &mut Ui, selected: Tab) -> Option<Tab> {
+fn destination(ui: &mut Ui, t: Tab, selected: Tab, i: usize) -> bool {
+    let active = t == selected;
+    let width = 50. + t.name().len() as f32 * 7.4;
+    let (r, res) = ui.allocate_exact_size(vec2(width, 38.), egui::Sense::click());
+    let accent = ui.visuals().hyperlink_color;
+    let color = if active {
+        accent
+    } else if res.hovered() {
+        ui.visuals().strong_text_color()
+    } else {
+        ui.visuals().text_color()
+    };
+    let f = ui
+        .ctx()
+        .animate_bool(res.id, active || res.hovered() || res.has_focus());
+    let strength = if res.is_pointer_button_down_on() {
+        0.25
+    } else if active {
+        0.14
+    } else {
+        0.075
+    };
+    ui.painter()
+        .rect_filled(r, 9., accent.gamma_multiply(f * strength));
+    icon(ui, t, r.left_center() + vec2(20., 0.), color);
+    ui.painter().text(
+        r.left_center() + vec2(36., 0.),
+        egui::Align2::LEFT_CENTER,
+        t.name(),
+        egui::FontId::proportional(14.),
+        color,
+    );
+    res.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, active, t.name())
+    });
+    res.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(format!("{}  ·  {}", t.name(), i + 1))
+        .clicked()
+}
+
+/// Return the clicked destination, using a compact menu on narrow windows.
+pub fn show(ui: &mut Ui, selected: Tab, help: &mut bool) -> Option<Tab> {
     let mut chosen = None;
     let accent = ui.visuals().hyperlink_color;
-    ui.horizontal(|ui| {
-        ui.set_height(64.);
+    ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 4.;
-        if ui.available_width() > 940. {
-            ui.add_space(12.);
-            let (r, _) = ui.allocate_exact_size(vec2(28., 28.), egui::Sense::hover());
-            let p = ui.painter();
-            for d in [-7., 7.] {
-                p.rect_filled(
-                    egui::Rect::from_center_size(r.center() + vec2(0., d), vec2(26., 12.)),
-                    3.,
-                    accent,
-                );
-            }
+        let width = ui.available_width();
+        ui.add_space(8.);
+        let (r, _) = ui.allocate_exact_size(vec2(28., 28.), egui::Sense::hover());
+        for d in [-7., 7.] {
+            ui.painter().rect_filled(
+                egui::Rect::from_center_size(r.center() + vec2(0., d), vec2(26., 12.)),
+                3.,
+                accent,
+            );
+        }
+        if width > 1040. || (430.0..850.).contains(&width) {
             ui.add_space(4.);
             ui.label(egui::RichText::new("Flipoxide").size(20.).strong());
-            ui.add_space((ui.available_width() - 790.).max(12.));
         }
-        egui::ScrollArea::horizontal()
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.set_height(56.);
+        if width >= 850. {
+            ui.add_space(((ui.available_width() - 800.) * 0.5).max(4.));
+            for (i, t) in Tab::ALL.into_iter().enumerate() {
+                if destination(ui, t, selected, i) {
+                    chosen = Some(t);
+                }
+            }
+        } else {
+            ui.add_space(8.);
+            let menu = ui
+                .menu_button(format!("{}      ", selected.name()), |ui| {
                     for (i, t) in Tab::ALL.into_iter().enumerate() {
-                        let active = t == selected;
-                        let width = 49. + t.name().len() as f32 * 7.2;
-                        let (r, res) =
-                            ui.allocate_exact_size(vec2(width, 38.), egui::Sense::click());
-                        let color = if active {
-                            accent
-                        } else if res.hovered() {
-                            ui.visuals().strong_text_color()
-                        } else {
-                            ui.visuals().text_color()
-                        };
-                        let f = ui.ctx().animate_bool(res.id, active || res.hovered());
-                        ui.painter().rect_filled(
-                            r,
-                            9.,
-                            accent.gamma_multiply(f * if active { 0.14 } else { 0.07 }),
-                        );
-                        icon(ui, t, r.left_center() + vec2(20., 0.), color);
-                        ui.painter().text(
-                            r.left_center() + vec2(36., 0.),
-                            egui::Align2::LEFT_CENTER,
-                            t.name(),
-                            egui::FontId::proportional(14.),
-                            color,
-                        );
-                        res.widget_info(|| {
-                            egui::WidgetInfo::selected(
-                                egui::WidgetType::SelectableLabel,
-                                true,
-                                active,
-                                t.name(),
-                            )
-                        });
-                        if res.clicked() {
+                        if destination(ui, t, selected, i) {
                             chosen = Some(t);
+                            ui.close_menu();
                         }
-                        res.on_hover_text(format!("{}  ·  {}", t.name(), i + 1));
                     }
-                });
+                })
+                .response
+                .on_hover_text("Switch tabs  ·  1–7");
+            let c = menu.rect.right_center() - vec2(14., 0.);
+            for dx in [-4., 4.] {
+                ui.painter().line_segment(
+                    [c + vec2(dx, -2.), c + vec2(0., 2.)],
+                    Stroke::new(1.5_f32, ui.visuals().text_color()),
+                );
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(6.);
+            let full = ui.input(|i| i.viewport().fullscreen.unwrap_or(false));
+            let (r, res) = ui.allocate_exact_size(vec2(34., 34.), egui::Sense::click());
+            let color = if res.hovered() || res.has_focus() {
+                accent
+            } else {
+                ui.visuals().text_color()
+            };
+            for x in [-1., 1.] {
+                for y in [-1., 1.] {
+                    let c = r.center() + vec2(x, y) * if full { 3. } else { 8. };
+                    let d = if full { 5. } else { -5. };
+                    for v in [vec2(x * d, 0.), vec2(0., y * d)] {
+                        ui.painter()
+                            .line_segment([c, c + v], Stroke::new(1.6_f32, color));
+                    }
+                }
+            }
+            res.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Toggle fullscreen")
             });
+            if res.on_hover_text("Toggle fullscreen  ·  F").clicked() {
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
+            }
+            if ui
+                .add(egui::Button::new(egui::RichText::new("?").size(18.)).frame(false))
+                .on_hover_text("Keyboard shortcuts  ·  ?")
+                .clicked()
+            {
+                *help = true;
+            }
+        });
     });
     chosen
 }

@@ -190,14 +190,7 @@ impl eframe::App for Flipoxide {
             }
         }
         if !self.notice.is_empty() {
-            egui::TopBottomPanel::bottom("notice").show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(&self.notice);
-                    if ui.button("Dismiss").clicked() {
-                        self.notice.clear();
-                    }
-                });
-            });
+            crate::ui::components::toast::notify(ctx, std::mem::take(&mut self.notice));
         }
         self.countdown.tick(wall);
         let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
@@ -230,7 +223,7 @@ impl eframe::App for Flipoxide {
                 .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 0)))
                 .show(ctx, |ui| {
                     ui.set_opacity(self.settings.appearance.opacity);
-                    if let Some(tab) = tab_bar::show(ui, self.tab) {
+                    if let Some(tab) = tab_bar::show(ui, self.tab, &mut self.help) {
                         self.tab = tab;
                     }
                 });
@@ -304,6 +297,7 @@ impl eframe::App for Flipoxide {
                 .into();
             }
         } else {
+            crate::ui::components::toast::feedback(ctx);
             self.help_overlay(ctx);
             self.prefs.overlays(ctx, &mut self.settings);
         }
@@ -341,7 +335,10 @@ impl eframe::App for Flipoxide {
             if let Err(err) =
                 persistence::path().and_then(|p| persistence::write(&p, &self.settings))
             {
-                eprintln!("Unable to save preferences: {err}");
+                crate::ui::components::toast::notify(
+                    ctx,
+                    format!("Unable to save preferences · {err}"),
+                );
             }
             self.saved = self.settings.clone();
         }

@@ -29,7 +29,14 @@ pub fn show(ui: &mut Ui, w: &mut Stopwatch, s: &Settings, now: Instant, hidden: 
         "stopwatch",
         &parts,
         s,
-        ui.available_height() * if hidden { 1. } else { 0.51 },
+        ui.available_height()
+            * if hidden {
+                1.
+            } else if ui.available_height() < 410. {
+                0.37
+            } else {
+                0.51
+            },
     );
     if hidden {
         return;
@@ -57,6 +64,7 @@ pub fn show(ui: &mut Ui, w: &mut Stopwatch, s: &Settings, now: Instant, hidden: 
             .clicked()
         {
             ui.ctx().copy_text(w.export());
+            crate::ui::components::toast::notify(ui.ctx(), "Lap times copied");
         }
     });
     if w.splits.is_empty() {

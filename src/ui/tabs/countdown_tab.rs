@@ -15,17 +15,21 @@ use eframe::egui::{self, Ui};
 pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Local>, hidden: bool) {
     c.selected = c.selected.min(s.targets.len());
     if !hidden {
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut c.selected, 0, &c.year.name);
-            for (i, t) in s.targets.iter().enumerate() {
-                if ui
-                    .selectable_value(&mut c.selected, i + 1, &t.name)
-                    .clicked()
-                {
-                    c.draft = t.clone();
-                }
-            }
-        });
+        egui::ScrollArea::horizontal()
+            .id_salt("dates")
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut c.selected, 0, &c.year.name);
+                    for (i, t) in s.targets.iter().enumerate() {
+                        if ui
+                            .selectable_value(&mut c.selected, i + 1, &t.name)
+                            .clicked()
+                        {
+                            c.draft = t.clone();
+                        }
+                    }
+                });
+            });
     }
     let target = if c.selected == 0 {
         &c.year
@@ -50,7 +54,7 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
         ("countdown", c.selected),
         &parts,
         s,
-        (ui.available_height() - if hidden { 80. } else { 220. }).max(144.),
+        (ui.available_height() - if hidden { 80. } else { 234. }).max(104.),
     );
     ui.vertical_centered(|ui| {
         if seconds.is_none() {
@@ -69,11 +73,12 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
         }
         if c.selected == 0 {
             let pct = progress(now);
+            ui.label(format!("{}  ·  {:.1}% elapsed", now.year(), pct * 100.));
             ui.add(
                 egui::ProgressBar::new(pct)
                     .desired_width(ui.available_width().min(480.))
                     .fill(ui.visuals().hyperlink_color)
-                    .text(format!("{}  ·  {:.1}%", now.year(), pct * 100.)),
+                    .desired_height(7.),
             );
         }
     });
@@ -82,36 +87,45 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
     }
     ui.add_space(8.);
     ui.separator();
-    ui.horizontal_wrapped(|ui| {
-        ui.add(
-            egui::TextEdit::singleline(&mut c.draft.name)
-                .desired_width(140.)
-                .hint_text("Event name"),
-        );
-        if s.behavior.sunday {
-            time_picker::sunday_calendar(ui, &mut c.draft.date);
-        } else {
-            ui.add(egui_extras::DatePickerButton::new(&mut c.draft.date));
-        }
-        time_picker::show(ui, &mut c.draft.seconds, 23);
-        ui.add_enabled_ui(
-            !c.draft.name.trim().is_empty() && c.draft.instant().is_some(),
-            |ui| {
-                if button::primary(ui, "Save new").clicked() {
-                    s.targets.push(c.draft.clone());
-                    c.selected = s.targets.len();
+    egui::ScrollArea::vertical()
+        .id_salt("edit-countdown")
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut c.draft.name)
+                        .desired_width(140.)
+                        .hint_text("Event name"),
+                );
+                if s.behavior.sunday {
+                    time_picker::sunday_calendar(ui, &mut c.draft.date);
+                } else {
+                    ui.add(egui_extras::DatePickerButton::new(&mut c.draft.date));
                 }
-                if c.selected > 0 && ui.button("Update").clicked() {
-                    s.targets[c.selected - 1] = c.draft.clone();
+            });
+            ui.horizontal_wrapped(|ui| {
+                time_picker::show(ui, &mut c.draft.seconds, 23);
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.add_enabled_ui(
+                    !c.draft.name.trim().is_empty() && c.draft.instant().is_some(),
+                    |ui| {
+                        if button::primary(ui, "Save new").clicked() {
+                            s.targets.push(c.draft.clone());
+                            crate::ui::components::toast::notify(ui.ctx(), "Countdown saved");
+                            c.selected = s.targets.len();
+                        }
+                        if c.selected > 0 && ui.button("Update").clicked() {
+                            s.targets[c.selected - 1] = c.draft.clone();
+                        }
+                    },
+                );
+                if c.selected > 0 && ui.button("Remove").clicked() {
+                    s.targets.remove(c.selected - 1);
+                    c.selected = 0;
                 }
-            },
-        );
-        if c.selected > 0 && ui.button("Remove").clicked() {
-            s.targets.remove(c.selected - 1);
-            c.selected = 0;
-        }
-    });
-    if c.draft.instant().is_none() {
-        ui.label("Choose a valid local time.");
-    }
+            });
+            if c.draft.instant().is_none() {
+                ui.label("Choose a valid local time.");
+            }
+        });
 }

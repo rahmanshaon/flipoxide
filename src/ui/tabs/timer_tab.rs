@@ -38,7 +38,7 @@ pub fn show(ui: &mut Ui, timers: &mut Timers, s: &Settings, now: Instant, hidden
             ui.horizontal(|ui| {
                 for (i, t) in timers.items.iter().enumerate() {
                     let label = if t.running() {
-                        format!("{}  ·  {}s", t.name, t.left(now).as_secs() + 1)
+                        format!("{}  ·  {}s", t.name, t.left(now).as_millis().div_ceil(1000))
                     } else {
                         t.name.clone()
                     };
@@ -86,7 +86,7 @@ pub fn show(ui: &mut Ui, timers: &mut Timers, s: &Settings, now: Instant, hidden
         }
     });
     ui.add_enabled_ui(!t.running(), |ui| {
-        button::row(ui, 314., |ui| {
+        button::row(ui, 248., |ui| {
             ui.spacing_mut().button_padding.x = 6.;
             for m in [1, 5, 10, 15, 25, 60] {
                 if ui
@@ -98,7 +98,7 @@ pub fn show(ui: &mut Ui, timers: &mut Timers, s: &Settings, now: Instant, hidden
                 }
             }
         });
-        button::row(ui, 220., |ui| {
+        button::row(ui, 156., |ui| {
             if time_picker::show(ui, &mut t.seconds, 99) {
                 t.reset();
             }
@@ -118,5 +118,6 @@ pub fn show(ui: &mut Ui, timers: &mut Timers, s: &Settings, now: Instant, hidden
     if remove {
         timers.items.remove(timers.selected);
         timers.selected = 0;
+        crate::ui::components::toast::notify(ui.ctx(), "Timer removed");
     }
 }

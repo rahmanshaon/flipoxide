@@ -36,7 +36,14 @@ pub fn show(
         "study",
         &[Part::pair(left / 60), Part::pair(left % 60)],
         s,
-        ui.available_height() * if hidden { 1. } else { 0.47 },
+        ui.available_height()
+            * if hidden {
+                1.
+            } else if ui.available_height() < 425. {
+                0.31
+            } else {
+                0.47
+            },
     );
     if hidden {
         return;
@@ -51,23 +58,24 @@ pub fn show(
     });
     let p = &mut s.study;
     let day = p.days.get(&today).cloned().unwrap_or_default();
-    ui.add_space(8.);
-    ui.vertical_centered(|ui| {
-        ui.label(format!(
-            "Today   {:02}:{:02} focused   ·   {} sessions   ·   {} day streak",
-            day.seconds / 60,
-            day.seconds % 60,
-            day.sessions,
-            p.streak(today)
-        ));
-        ui.add(
-            egui::ProgressBar::new(day.seconds as f32 / (p.goal * 60) as f32)
-                .desired_width(ui.available_width().min(460.))
-                .fill(ui.visuals().hyperlink_color)
-                .text(format!("{} min goal", p.goal)),
-        );
-    });
     egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.label(format!(
+                "Today   {:02}:{:02} focused   ·   {} sessions   ·   {} day streak",
+                day.seconds / 60,
+                day.seconds % 60,
+                day.sessions,
+                p.streak(today)
+            ));
+            ui.weak(format!("Daily goal   ·   {} min", p.goal));
+            ui.add(
+                egui::ProgressBar::new(day.seconds as f32 / (p.goal * 60) as f32)
+                    .desired_width(ui.available_width().min(460.))
+                    .fill(ui.visuals().hyperlink_color)
+                    .desired_height(7.),
+            );
+        });
+        ui.add_space(8.);
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut p.subject)

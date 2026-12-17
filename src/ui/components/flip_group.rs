@@ -1,6 +1,6 @@
 //! Width-aware groups of mechanical digits.
 use super::flip_digit;
-use crate::{state::settings::Settings, theme::style::rgb};
+use crate::state::settings::Settings;
 use eframe::egui::{self, vec2, Align2, FontId, Rect, Ui};
 
 /// One numeric unit with a minimum width and an optional caption.
@@ -65,12 +65,12 @@ pub fn show(
         area
     };
     let max = (available * 0.98 / width).min((h / rows - caption).max(1.) / (ratio + gap));
-    let w = (max * 0.87 * a.scale).min(max);
+    let w = (max * 0.92 * a.scale).min(max);
     let row_h = w * (ratio + gap) + caption;
     let mut x = area.center().x - width * w * 0.5;
     let mut y = area.center().y - row_h * rows * 0.5 + gap * w * 0.5;
     let mut changed = false;
-    let color = rgb(s.palette().digit);
+    let color = ui.visuals().strong_text_color();
     for (i, part) in parts.iter().enumerate() {
         if stack {
             x = area.center().x - units(*part) * w * 0.5;

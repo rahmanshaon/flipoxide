@@ -2,7 +2,10 @@
 use crate::{
     engine::clock,
     state::settings::Settings,
-    ui::components::flip_group::{self, Part},
+    ui::components::{
+        flip_group::{self, Part},
+        toggle,
+    },
 };
 use chrono::{DateTime, Local};
 use eframe::egui::{self, RichText, Ui};
@@ -14,53 +17,56 @@ pub fn show(ui: &mut Ui, s: &mut Settings, now: DateTime<Local>, hidden: bool) -
     let parts = digits.map(Part::pair);
     let n = if b.seconds { 3 } else { 2 };
     let h = ui.available_height();
-    let face = (h - if hidden { 90. } else { 154. })
-        .max(100.)
-        .min(if s.appearance.layout == 1 {
-            h
-        } else {
-            ui.available_width() * 0.35 * s.appearance.scale + 56.
-        });
-    ui.add_space(((h - face - if hidden { 80. } else { 140. }) * 0.5).max(0.));
-    ui.vertical_centered(|ui| {
-        let zone = if b.zone {
-            format!("   ·   UTC{}", now.format("%:z"))
-        } else {
-            String::new()
-        };
-        let mode = if period.is_empty() {
-            "LOCAL TIME"
-        } else {
-            period
-        };
-        egui::Frame::new()
-            .corner_radius(8.)
-            .inner_margin(egui::Margin::symmetric(12, 5))
-            .fill(ui.visuals().hyperlink_color.gamma_multiply(0.1))
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new(format!("{mode}{zone}"))
-                        .strong()
-                        .size(13.)
-                        .color(ui.visuals().hyperlink_color),
-                );
-            });
-    });
+    let controls = if hidden { 0. } else { 56. };
+    let date = if b.date { 44. } else { 0. };
+    let budget = (h - controls - date - 62.).max(72.);
+    let face = if s.appearance.layout == 1 {
+        budget
+    } else {
+        budget.min(ui.available_width() * if n == 3 { 0.24 } else { 0.35 } + 40.)
+    };
+    ui.add_space((budget - face) * 0.5 + 8.);
+    let zone = if b.zone {
+        format!("    ·    UTC{}", now.format("%:z"))
+    } else {
+        String::new()
+    };
+    let mode = if period.is_empty() {
+        "LOCAL TIME"
+    } else {
+        period
+    };
+    let accent = ui.visuals().hyperlink_color;
+    let badge = ui.painter().layout_no_wrap(
+        format!("{mode}{zone}"),
+        egui::FontId::proportional(13.),
+        accent,
+    );
+    let (area, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.), egui::Sense::hover());
+    let r = egui::Rect::from_center_size(area.center(), badge.size() + egui::vec2(36., 12.));
+    ui.painter()
+        .rect_filled(r, 14., accent.gamma_multiply(0.10));
+    ui.painter()
+        .circle_filled(r.left_center() + egui::vec2(13., 0.), 3., accent);
+    ui.painter()
+        .galley(r.left_top() + egui::vec2(23., 6.), badge, accent);
     let changed = flip_group::show(ui, "clock", &parts[..n], s, face);
-    ui.vertical_centered(|ui| {
-        if b.date {
+    if b.date {
+        ui.vertical_centered(|ui| {
             ui.label(
                 RichText::new(now.format(clock::DATES[b.format]).to_string())
-                    .size((ui.available_width() / 43.).clamp(17., 28.)),
+                    .size((ui.available_width() / 47.).clamp(17., 30.)),
             );
-        }
-    });
+        });
+    }
     if !hidden {
-        ui.add_space((ui.available_height() - 48.).max(0.));
+        ui.add_space((ui.available_height() - 52.).max(0.));
         let b = &mut s.behavior;
+        let width = ui.available_width();
         ui.horizontal(|ui| {
-            ui.spacing_mut().button_padding = egui::vec2(8., 6.);
-            ui.add_space((ui.available_width() * 0.5 - 148.).max(0.));
+            ui.spacing_mut().button_padding = egui::vec2(12., 8.);
+            ui.add_space(((width - 248.) * 0.5).max(0.));
             let label = if b.h24 { "24 h" } else { "12 h" };
             if ui
                 .button(label)
@@ -69,9 +75,9 @@ pub fn show(ui: &mut Ui, s: &mut Settings, now: DateTime<Local>, hidden: bool) -
             {
                 b.h24 = !b.h24;
             }
-            ui.toggle_value(&mut b.seconds, "Seconds");
-            ui.toggle_value(&mut b.date, "Date");
-            ui.toggle_value(&mut b.zone, "Zone");
+            toggle::show(ui, &mut b.seconds, "Seconds", "Show seconds");
+            toggle::show(ui, &mut b.date, "Date", "Show the local date");
+            toggle::show(ui, &mut b.zone, "Zone", "Show the UTC offset");
         });
     }
     changed
