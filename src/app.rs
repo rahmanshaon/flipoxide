@@ -1,4 +1,5 @@
 //! Desktop shell and navigation.
+use crate::engine::stopwatch::Stopwatch;
 use crate::ui::tabs;
 use crate::{
     state::{persistence, settings::Settings},
@@ -7,11 +8,12 @@ use crate::{
 use chrono::Local;
 use eframe::egui;
 use std::time::Duration;
+use std::time::Instant;
 
 /// State shared by all seven views.
 pub struct Flipoxide {
     tab: Tab,
-
+    watch: Stopwatch,
     settings: Settings,
     saved: Settings,
 }
@@ -23,6 +25,7 @@ impl Flipoxide {
         settings.palette().apply(ctx);
 
         Self {
+            watch: Stopwatch::default(),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -32,6 +35,7 @@ impl Flipoxide {
 
 impl eframe::App for Flipoxide {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        let now = Instant::now();
         let wall = Local::now();
         ctx.request_repaint_after(Duration::from_millis(
             1000 - wall.timestamp_subsec_millis() as u64,
@@ -45,6 +49,7 @@ impl eframe::App for Flipoxide {
             Tab::Clock => {
                 tabs::clock_tab::show(ui, &mut self.settings, wall, false);
             }
+            Tab::Stopwatch => tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now),
             Tab::Settings => {
                 for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
                     if ui
