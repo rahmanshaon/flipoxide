@@ -15,6 +15,7 @@ pub struct Flipoxide {
 impl Flipoxide {
     /// Set up the UI with the last saved preferences.
     pub fn new(ctx: &egui::Context, settings: Settings) -> Self {
+        crate::ui::components::flip_digit::install(ctx);
         settings.palette().apply(ctx);
         Self {
             tab: settings.behavior.start,
@@ -46,7 +47,17 @@ impl eframe::App for Flipoxide {
                     }
                 }
             } else {
-                ui.centered_and_justified(|ui| ui.heading(self.tab.name()));
+                let now = ctx.input(|i| i.time);
+                let rect =
+                    egui::Rect::from_center_size(ui.max_rect().center(), egui::vec2(152., 218.));
+                crate::ui::components::flip_digit::paint(
+                    ui,
+                    ui.id(),
+                    rect,
+                    now as u8 % 10,
+                    &self.settings,
+                );
+                ctx.request_repaint_after(std::time::Duration::from_millis(1000));
             }
         });
         if self.settings != self.saved {
