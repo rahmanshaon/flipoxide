@@ -57,7 +57,16 @@ pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings, instant: bool) -
     let p = ui.painter();
     let palette = s.palette();
     let bg = rgb(palette.card);
-    let digit = rgb(palette.digit);
+    let digit = rgb(if a.layout == 3 {
+        crate::theme::style::Palette {
+            card: palette.background,
+            ..palette
+        }
+        .readable()
+        .digit
+    } else {
+        palette.digit
+    });
     let rad = (a.radius * r.width() / 124.).min(r.width() * 0.34);
     let mid = r.center();
     if a.shadows && a.layout != 3 {

@@ -26,6 +26,86 @@ fn choices(ui: &mut Ui, title: &str, index: &mut usize, items: &[&str]) {
     });
 }
 
+fn themes(ui: &mut Ui, s: &mut Settings) {
+    use crate::theme::{presets, style::rgb};
+    ui.horizontal_wrapped(|ui| {
+        for (i, name) in presets::NAMES.iter().enumerate() {
+            let p = if i == 8 {
+                s.theme.custom
+            } else {
+                presets::preset(i)
+            };
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(132., 62.), egui::Sense::click());
+            let active = i == s.theme.index;
+            let painter = ui.painter();
+            let stroke = if active || response.hovered() {
+                egui::Stroke::new(2.0_f32, ui.visuals().hyperlink_color)
+            } else {
+                ui.visuals().widgets.noninteractive.bg_stroke
+            };
+            painter.rect(
+                rect,
+                10.,
+                rgb(p.background),
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            for (j, c) in [p.card, p.digit, p.accent].into_iter().enumerate() {
+                painter.circle_filled(
+                    rect.left_top() + egui::vec2(18. + 18. * j as f32, 18.),
+                    6.,
+                    rgb(c),
+                );
+            }
+            painter.text(
+                rect.left_bottom() + egui::vec2(12., -17.),
+                egui::Align2::LEFT_CENTER,
+                *name,
+                egui::FontId::proportional(14.),
+                crate::theme::style::ink(rgb(p.background)),
+            );
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, active, *name)
+            });
+            if response.on_hover_text(format!("Use {name}")).clicked() {
+                s.theme.index = i;
+            }
+        }
+    });
+    if s.theme.index != 8 {
+        if ui.button("Customize current palette").clicked() {
+            s.theme.custom = s.palette();
+            s.theme.index = 8;
+        }
+    } else {
+        let p = &mut s.theme.custom;
+        ui.horizontal_wrapped(|ui| {
+            for (name, field) in [
+                ("Card", &mut p.card),
+                ("Digit", &mut p.digit),
+                ("Background", &mut p.background),
+                ("Accent", &mut p.accent),
+                ("Hinge", &mut p.hinge),
+            ] {
+                let mut color = rgb(*field);
+                ui.vertical(|ui| {
+                    ui.label(name);
+                    if ui
+                        .color_edit_button_srgba(&mut color)
+                        .on_hover_text(name)
+                        .changed()
+                    {
+                        *field = u32::from_be_bytes([0, color.r(), color.g(), color.b()]);
+                    }
+                });
+            }
+        });
+        if p.readable() != *p {
+            ui.weak("Contrast adjusted for readability. Your chosen colors are retained.");
+        }
+    }
+}
 fn appearance(ui: &mut Ui, s: &mut Settings) {
     let a = &mut s.appearance;
     choices(
@@ -109,8 +189,8 @@ impl Preferences {
             if matches("appearance layout horizontal stacked compact minimal card size scale corner radius gap hinges shadows font speed duration flip style background gradient solid window opacity"){
                 card_panel::show(ui,"Appearance",|ui|appearance(ui,s));
             }
-            if matches("theme colors"){
-                card_panel::show(ui,"Theme",|ui|choices(ui,"Palette",&mut s.theme.index,&crate::theme::presets::NAMES));
+            if matches("theme colors palette preset custom card digit background accent hinge black light midnight blue retro orange solarized neon forest wood"){
+                card_panel::show(ui,"Theme",|ui|themes(ui,s));
             }
             if matches("sound flip tick test"){
                 card_panel::show(ui,"Sound",|ui|{

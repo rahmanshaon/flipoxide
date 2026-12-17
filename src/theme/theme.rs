@@ -36,6 +36,31 @@ pub fn ink(c: Color32) -> Color32 {
 }
 
 impl Palette {
+    /// Use a contrasting fallback when a custom swatch becomes illegible.
+    pub fn readable(mut self) -> Self {
+        let safe = |background| {
+            if ink(rgb(background)) == Color32::WHITE {
+                0xffffff
+            } else {
+                0
+            }
+        };
+        if self.contrast() < 4.5 {
+            self.digit = safe(self.card);
+        }
+        if (Self {
+            card: self.background,
+            digit: self.accent,
+            ..self
+        })
+        .contrast()
+            < 4.5
+        {
+            self.accent = safe(self.background);
+        }
+        self
+    }
+
     /// Relative contrast ratio of the digits and cards.
     pub fn contrast(self) -> f32 {
         let a = luminance(rgb(self.card)) + 0.05;

@@ -115,7 +115,7 @@ impl Settings {
     /// Resolve the selected colors.
     pub fn palette(&self) -> Palette {
         if self.theme.index == 8 {
-            self.theme.custom
+            self.theme.custom.readable()
         } else {
             presets::preset(self.theme.index)
         }
