@@ -11,6 +11,16 @@ use std::{
 
 type ResultMessage = io::Result<Option<Settings>>;
 
+fn record_summary(alarms: usize, countdowns: usize, days: usize) -> String {
+    let count = |n, unit: &str| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
+    format!(
+        "{}, {} and {} of focus history",
+        count(alarms, "alarm"),
+        count(countdowns, "countdown"),
+        count(days, "day")
+    )
+}
+
 /// Only one native dialog or import confirmation at a time.
 #[derive(Default)]
 pub struct Transfer {
@@ -76,11 +86,10 @@ impl Transfer {
                 ui.set_max_width((ctx.screen_rect().width() - 64.).min(390.));
                 ui.heading("Import settings?");
                 ui.label("This file will replace your current preferences and local records.");
-                ui.label(format!(
-                    "{} alarms, {} countdowns and {} days of focus history",
+                ui.label(record_summary(
                     incoming.alarms.len(),
                     incoming.targets.len(),
-                    incoming.study.days.len()
+                    incoming.study.days.len(),
                 ));
                 ui.horizontal(|ui| {
                     if ui.button("Cancel").clicked() {
@@ -102,5 +111,22 @@ impl Transfer {
                 self.pending = None;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::record_summary;
+
+    #[test]
+    fn import_counts_are_independent() {
+        assert_eq!(
+            record_summary(1, 1, 1),
+            "1 alarm, 1 countdown and 1 day of focus history"
+        );
+        assert_eq!(
+            record_summary(0, 1, 3),
+            "0 alarms, 1 countdown and 3 days of focus history"
+        );
     }
 }
