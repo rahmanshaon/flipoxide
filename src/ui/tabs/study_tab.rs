@@ -11,6 +11,11 @@ use chrono::NaiveDate;
 use eframe::egui::{self, Ui};
 use std::time::Instant;
 
+fn sessions(count: u32) -> String {
+    let unit = if count == 1 { "session" } else { "sessions" };
+    format!("{count} {unit}")
+}
+
 /// Display the current phase and daily goal.
 pub fn show(
     ui: &mut Ui,
@@ -61,10 +66,10 @@ pub fn show(
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.vertical_centered(|ui| {
             ui.label(format!(
-                "Today   {:02}:{:02} focused   ·   {} sessions   ·   {} day streak",
+                "Today   {:02}:{:02} focused   ·   {}   ·   {}-day streak",
                 day.seconds / 60,
                 day.seconds % 60,
-                day.sessions,
+                sessions(day.sessions),
                 p.streak(today)
             ));
             ui.weak(format!("Daily goal   ·   {} min", p.goal));
@@ -116,11 +121,21 @@ pub fn show(
             }
             for (date, d) in p.days.iter().rev() {
                 ui.label(format!(
-                    "{date}   ·   {} min   ·   {} sessions",
+                    "{date}   ·   {} min   ·   {}",
                     d.seconds / 60,
-                    d.sessions
+                    sessions(d.sessions)
                 ));
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn labels_use_the_saved_session_count() {
+        assert_eq!(super::sessions(0), "0 sessions");
+        assert_eq!(super::sessions(1), "1 session");
+        assert_eq!(super::sessions(2), "2 sessions");
+    }
 }
