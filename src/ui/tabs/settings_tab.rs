@@ -15,6 +15,7 @@ use eframe::egui::{self, Ui};
 #[derive(Default)]
 pub struct Preferences {
     query: String,
+    files: crate::ui::components::transfer::Transfer,
     pending: Option<Section>,
     undo: Option<(Section, Settings, f64)>,
 }
@@ -201,11 +202,12 @@ impl Preferences {
                 card_panel::show(ui,"Behavior",|ui|behavior(ui,s));
                 if ui.small_button("Reset behavior").clicked(){self.pending=Some(Section::Behavior);}
             }
-            if matches("sound audio flip tick alarm timer test master volume tone"){
+            if matches("sound audio flip tick alarm timer test master volume tone desktop notifications"){
                 card_panel::show(ui,"Sound",|ui|{
                     let v=&mut s.sound;
                     ui.add(egui::Slider::new(&mut v.volume,0.0..=1.).text("Master volume"));
                     ui.checkbox(&mut v.tick,"Soft click on flip");
+                    ui.add_enabled(cfg!(feature="notifications"),egui::Checkbox::new(&mut v.notify,"Desktop notifications"));
                     choices(ui,"New alarms",&mut v.alarm,&TONES);
                     choices(ui,"Timers and study",&mut v.timer,&TONES);
                     ui.horizontal_wrapped(|ui|{
@@ -215,6 +217,9 @@ impl Preferences {
                     });
                 });
                 if ui.small_button("Reset sound").clicked(){self.pending=Some(Section::Sound);}
+            }
+            if matches("data import export settings json backup"){
+                card_panel::show(ui,"Data",|ui|self.files.controls(ui,s));
             }
             if matches("reset defaults all global"){
                 ui.add_space(12.);
@@ -268,7 +273,7 @@ fn behavior(ui: &mut Ui, s: &mut Settings) {
 impl Preferences {
     /// Block shortcuts while confirming a reset.
     pub fn confirming(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.files.confirming()
     }
 
     /// Handle confirmation and time-limited undo across tab changes.
@@ -292,6 +297,9 @@ impl Preferences {
             if modal.should_close() {
                 self.pending = None;
             }
+        }
+        if self.pending.is_none() {
+            self.files.update(ctx, s);
         }
         if !self.confirming() {
             if let Some((section, backup, until)) = &self.undo {

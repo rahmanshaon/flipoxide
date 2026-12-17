@@ -10,7 +10,13 @@ description = "A split-flap clock, study timer and alarm suite built in Rust."
 debug = 0
 incremental = false
 
+[features]
+default = ["notifications"]
+notifications = ["dep:notify-rust"]
+
 [dependencies]
+notify-rust = { version = "4.11", optional = true }
+rfd = "0.15"
 rodio = { version = "0.20.1", default-features = false }
 egui_extras = { version = "0.31.1", features = ["datepicker"] }
 chrono = { version = "0.4", features = ["serde"] }

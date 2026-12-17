@@ -4,6 +4,7 @@
 mod app;
 mod audio;
 mod engine;
+mod notifications;
 mod state;
 mod theme;
 mod ui;

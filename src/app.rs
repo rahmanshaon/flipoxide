@@ -181,12 +181,14 @@ impl eframe::App for Flipoxide {
             self.audio
                 .play(Some(self.settings.sound.timer), self.settings.sound.volume);
             self.notice = format!("Phase complete · {} next", self.study.label());
+            crate::notifications::send(&self.settings.sound, &self.notice);
         }
         for t in &mut self.timers.items {
             if t.tick(now) {
                 self.audio
                     .play(Some(self.settings.sound.timer), self.settings.sound.volume);
                 self.notice = format!("{} finished", t.name);
+                crate::notifications::send(&self.settings.sound, &self.notice);
             }
         }
         if !self.notice.is_empty() {
@@ -272,6 +274,7 @@ impl eframe::App for Flipoxide {
         if let Some(index) = self.settings.alarms.iter_mut().position(|a| a.ready(wall)) {
             let a = &mut self.settings.alarms[index];
             let (started, missed) = *self.ringing.get_or_insert_with(|| {
+                crate::notifications::send(&self.settings.sound, &a.label);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                 ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
                     egui::UserAttentionType::Critical,
