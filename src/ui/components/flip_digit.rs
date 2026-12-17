@@ -147,6 +147,10 @@ pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings, instant: bool) -
             );
         }
     }
+    if changed && !instant && s.sound.tick {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(Id::new("flip-click"), true));
+    }
     changed
 }
 

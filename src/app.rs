@@ -21,6 +21,7 @@ pub struct Flipoxide {
     notice: String,
     countdown: Countdown,
     study: Study,
+    audio: crate::audio::Audio,
     settings: Settings,
     saved: Settings,
 }
@@ -37,6 +38,7 @@ impl Flipoxide {
             notice: String::new(),
             countdown: Countdown::new(Local::now()),
             study: Study::default(),
+            audio: Default::default(),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -52,10 +54,14 @@ impl eframe::App for Flipoxide {
             1000 - wall.timestamp_subsec_millis() as u64,
         ));
         if self.study.tick(&mut self.settings.study, now, wall) {
+            self.audio
+                .play(Some(self.settings.sound.timer), self.settings.sound.volume);
             self.notice = format!("Phase complete · {} next", self.study.label());
         }
         for t in &mut self.timers.items {
             if t.tick(now) {
+                self.audio
+                    .play(Some(self.settings.sound.timer), self.settings.sound.volume);
                 self.notice = format!("{} finished", t.name);
             }
         }
@@ -104,12 +110,23 @@ impl eframe::App for Flipoxide {
                         self.settings.theme.index = i;
                     }
                 }
+                ui.checkbox(&mut self.settings.sound.tick, "Flip tick");
+                for (i, name) in crate::audio::TONES.iter().enumerate() {
+                    if ui.button(*name).clicked() {
+                        self.audio.play(Some(i), self.settings.sound.volume);
+                    }
+                }
             }
             _ => {
                 ui.centered_and_justified(|ui| ui.heading(self.tab.name()));
             }
         });
-
+        if ctx
+            .data_mut(|d| d.remove_temp::<bool>(egui::Id::new("flip-click")))
+            .is_some()
+        {
+            self.audio.play(None, self.settings.sound.volume);
+        }
         if self.settings != self.saved {
             self.settings.palette().apply(ctx);
             if let Err(err) =
