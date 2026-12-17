@@ -9,21 +9,27 @@ mod theme;
 mod ui;
 
 fn main() -> eframe::Result {
+    let settings = state::persistence::load();
+    let mut viewport = eframe::egui::ViewportBuilder::default()
+        .with_transparent(true)
+        .with_inner_size([1120., 720.])
+        .with_min_inner_size([350., 420.])
+        .with_fullscreen(settings.behavior.fullscreen);
+    if settings.behavior.top {
+        viewport = viewport.with_always_on_top();
+    }
+    if let Some([x, y, w, h]) = settings.bounds.filter(|_| settings.behavior.remember) {
+        viewport = viewport
+            .with_position([x, y])
+            .with_inner_size([w.clamp(350., 16384.), h.clamp(420., 16384.)]);
+    }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_transparent(true)
-            .with_inner_size([1120., 720.])
-            .with_min_inner_size([350., 420.]),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
         "Flipoxide",
         options,
-        Box::new(|cc| {
-            Ok(Box::new(app::Flipoxide::new(
-                &cc.egui_ctx,
-                state::persistence::load(),
-            )))
-        }),
+        Box::new(move |cc| Ok(Box::new(app::Flipoxide::new(&cc.egui_ctx, settings)))),
     )
 }

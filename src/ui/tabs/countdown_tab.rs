@@ -83,7 +83,11 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
                 .desired_width(140.)
                 .hint_text("Event name"),
         );
-        ui.add(egui_extras::DatePickerButton::new(&mut c.draft.date));
+        if s.behavior.sunday {
+            time_picker::sunday_calendar(ui, &mut c.draft.date);
+        } else {
+            ui.add(egui_extras::DatePickerButton::new(&mut c.draft.date));
+        }
         time_picker::show(ui, &mut c.draft.seconds, 23);
         ui.add_enabled_ui(
             !c.draft.name.trim().is_empty() && c.draft.instant().is_some(),

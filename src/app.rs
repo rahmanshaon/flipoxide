@@ -154,8 +154,37 @@ impl eframe::App for Flipoxide {
                 .into();
             }
         }
+        if self.settings.behavior.top != self.saved.behavior.top {
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                if self.settings.behavior.top {
+                    egui::WindowLevel::AlwaysOnTop
+                } else {
+                    egui::WindowLevel::Normal
+                },
+            ));
+        }
+        if self.settings.behavior.remember {
+            if let Some(bounds) = ctx.input(|i| {
+                let v = i.viewport();
+                if v.fullscreen == Some(true)
+                    || v.minimized == Some(true)
+                    || v.maximized == Some(true)
+                {
+                    return None;
+                }
+                let pos = v.outer_rect?.min;
+                let size = v.inner_rect?.size();
+                Some([pos.x, pos.y, size.x, size.y])
+            }) {
+                self.settings.bounds = Some(bounds);
+            }
+        } else {
+            self.settings.bounds = None;
+        }
         if self.settings != self.saved {
-            self.settings.palette().apply(ctx);
+            if self.settings.theme != self.saved.theme {
+                self.settings.palette().apply(ctx);
+            }
             if let Err(err) =
                 persistence::path().and_then(|p| persistence::write(&p, &self.settings))
             {

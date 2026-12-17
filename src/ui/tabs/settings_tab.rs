@@ -192,13 +192,65 @@ impl Preferences {
             if matches("theme colors palette preset custom card digit background accent hinge black light midnight blue retro orange solarized neon forest wood"){
                 card_panel::show(ui,"Theme",|ui|themes(ui,s));
             }
-            if matches("sound flip tick test"){
+            if matches("behavior startup start tab clock time hour 12 24 date format week day sunday monday always on top fullscreen window position size remember auto hide burn in pixel drift reduce motion seconds timezone"){
+                card_panel::show(ui,"Behavior",|ui|behavior(ui,s));
+            }
+            if matches("sound audio flip tick alarm timer test master volume tone"){
                 card_panel::show(ui,"Sound",|ui|{
-                    ui.checkbox(&mut s.sound.tick,"Flip tick");
-                    for (i,name) in TONES.iter().enumerate(){if ui.button(*name).clicked(){audio.play(Some(i),s.sound.volume);}}
+                    let v=&mut s.sound;
+                    ui.add(egui::Slider::new(&mut v.volume,0.0..=1.).text("Master volume"));
+                    ui.checkbox(&mut v.tick,"Soft click on flip");
+                    choices(ui,"New alarms",&mut v.alarm,&TONES);
+                    choices(ui,"Timers and study",&mut v.timer,&TONES);
+                    ui.horizontal_wrapped(|ui|{
+                        for (name,tone) in [("Test alarm",Some(v.alarm)),("Test timer",Some(v.timer)),("Test tick",None)]{
+                            if ui.button(name).clicked(){audio.play(tone,v.volume);}
+                        }
+                    });
                 });
             }
             if !found.get(){ui.weak("No matching settings. Try a shorter search.");}
         });
+    }
+}
+fn behavior(ui: &mut Ui, s: &mut Settings) {
+    use crate::ui::components::tab_bar::Tab;
+    let b = &mut s.behavior;
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Start tab");
+        egui::ComboBox::from_id_salt("initial")
+            .selected_text(b.start.name())
+            .show_ui(ui, |ui| {
+                for t in Tab::ALL {
+                    ui.selectable_value(&mut b.start, t, t.name());
+                }
+            });
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.checkbox(&mut b.h24, "24-hour time");
+        ui.checkbox(&mut b.seconds, "Seconds");
+        ui.checkbox(&mut b.date, "Date");
+        ui.checkbox(&mut b.zone, "Time zone");
+    });
+    choices(
+        ui,
+        "Date format",
+        &mut b.format,
+        &["Long", "Short", "YYYY-MM-DD", "DD/MM/YYYY"],
+    );
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Week begins");
+        ui.selectable_value(&mut b.sunday, false, "Monday");
+        ui.selectable_value(&mut b.sunday, true, "Sunday");
+    });
+    for (value, label) in [
+        (&mut b.top, "Always on top"),
+        (&mut b.fullscreen, "Start fullscreen"),
+        (&mut b.remember, "Remember window size and position"),
+        (&mut b.hide, "Hide controls when idle in fullscreen"),
+        (&mut b.drift, "Prevent burn-in with slow pixel drift"),
+        (&mut b.reduced, "Reduce motion"),
+    ] {
+        ui.checkbox(value, label);
     }
 }

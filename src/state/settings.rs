@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
+    /// Restored outer position and inner window dimensions in points.
+    pub bounds: Option<[f32; 4]>,
     /// Durable reminders and their next occurrences.
     pub alarms: Vec<crate::engine::alarm::Alarm>,
     /// Pomodoro preferences and history.
