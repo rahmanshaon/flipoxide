@@ -1,13 +1,17 @@
 //! Desktop shell and navigation.
+use crate::ui::tabs;
 use crate::{
     state::{persistence, settings::Settings},
     ui::components::tab_bar::{self, Tab},
 };
+use chrono::Local;
 use eframe::egui;
+use std::time::Duration;
 
 /// State shared by all seven views.
 pub struct Flipoxide {
     tab: Tab,
+
     settings: Settings,
     saved: Settings,
 }
@@ -17,6 +21,7 @@ impl Flipoxide {
     pub fn new(ctx: &egui::Context, settings: Settings) -> Self {
         crate::ui::components::flip_digit::install(ctx);
         settings.palette().apply(ctx);
+
         Self {
             tab: settings.behavior.start,
             saved: settings.clone(),
@@ -27,13 +32,20 @@ impl Flipoxide {
 
 impl eframe::App for Flipoxide {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        let wall = Local::now();
+        ctx.request_repaint_after(Duration::from_millis(
+            1000 - wall.timestamp_subsec_millis() as u64,
+        ));
         egui::TopBottomPanel::top("navigation").show(ctx, |ui| {
             if let Some(tab) = tab_bar::show(ui, self.tab) {
                 self.tab = tab;
             }
         });
-        egui::CentralPanel::default().show(ctx, |ui| {
-            if self.tab == Tab::Settings {
+        egui::CentralPanel::default().show(ctx, |ui| match self.tab {
+            Tab::Clock => {
+                tabs::clock_tab::show(ui, &mut self.settings, wall, false);
+            }
+            Tab::Settings => {
                 for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
                     if ui
                         .selectable_label(self.settings.theme.index == i, *name)
@@ -46,24 +58,12 @@ impl eframe::App for Flipoxide {
                         self.settings.theme.index = i;
                     }
                 }
-            } else {
-                let t = ctx.input(|i| i.time) as u64;
-                use crate::ui::components::flip_group::{show, Part};
-                let h = ui.available_height();
-                show(
-                    ui,
-                    "demo",
-                    &[
-                        Part::pair(t / 3600),
-                        Part::pair(t / 60 % 60),
-                        Part::pair(t % 60),
-                    ],
-                    &self.settings,
-                    h,
-                );
-                ctx.request_repaint_after(std::time::Duration::from_secs(1));
+            }
+            _ => {
+                ui.centered_and_justified(|ui| ui.heading(self.tab.name()));
             }
         });
+
         if self.settings != self.saved {
             self.settings.palette().apply(ctx);
             if let Err(err) =
