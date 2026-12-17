@@ -111,7 +111,7 @@ fn icon(ui: &Ui, tab: Tab, c: Pos2, color: Color32) {
 /// Return the clicked destination. Narrow windows use a scrollable strip.
 pub fn show(ui: &mut Ui, selected: Tab) -> Option<Tab> {
     let mut chosen = None;
-    let accent = Color32::from_rgb(255, 121, 89);
+    let accent = ui.visuals().hyperlink_color;
     ui.horizontal(|ui| {
         ui.set_height(64.);
         ui.spacing_mut().item_spacing.x = 4.;

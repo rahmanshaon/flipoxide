@@ -16,7 +16,20 @@ impl eframe::App for Flipoxide {
             }
         });
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.centered_and_justified(|ui| ui.heading(self.tab.name()));
+            if self.tab == Tab::Settings {
+                for (i, name) in crate::theme::presets::NAMES.iter().take(8).enumerate() {
+                    let palette = crate::theme::presets::preset(i);
+                    if ui
+                        .button(*name)
+                        .on_hover_text(format!("Digit contrast {:.1} to 1", palette.contrast()))
+                        .clicked()
+                    {
+                        palette.apply(ctx);
+                    }
+                }
+            } else {
+                ui.centered_and_justified(|ui| ui.heading(self.tab.name()));
+            }
         });
     }
 }
