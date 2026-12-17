@@ -40,9 +40,9 @@ mod tests {
     use super::*;
     #[test]
     fn readable_digits() {
-        for i in 0..NAMES.len() - 1 {
+        for (i, name) in NAMES.iter().enumerate().take(NAMES.len() - 1) {
             let p = preset(i);
-            assert!(p.contrast() > 4.5, "{}", NAMES[i]);
+            assert!(p.contrast() > 4.5, "{name}");
         }
     }
 }

@@ -5,6 +5,8 @@ mod app;
 mod audio;
 mod engine;
 mod notifications;
+#[cfg(test)]
+mod smoke;
 mod state;
 mod theme;
 mod ui;
