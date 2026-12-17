@@ -12,7 +12,23 @@ use eframe::egui::{self, Ui};
 use std::time::Instant;
 
 /// Display and edit a selected timer without pausing others.
-pub fn show(ui: &mut Ui, timers: &mut Timers, s: &Settings, now: Instant) {
+pub fn show(ui: &mut Ui, timers: &mut Timers, s: &Settings, now: Instant, hidden: bool) {
+    if hidden {
+        let t = &timers.items[timers.selected];
+        let left = t.left(now).as_millis().div_ceil(1000) as u64;
+        flip_group::show(
+            ui,
+            ("timer", timers.selected),
+            &[
+                Part::pair(left / 3600),
+                Part::pair(left / 60 % 60),
+                Part::pair(left % 60),
+            ],
+            s,
+            ui.available_height(),
+        );
+        return;
+    }
     ui.horizontal(|ui| {
         if ui.button("+ Timer").clicked() {
             timers.selected = timers.items.len();

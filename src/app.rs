@@ -24,6 +24,8 @@ pub struct Flipoxide {
     audio: crate::audio::Audio,
     ringing: Option<(Instant, bool)>,
     prefs: tabs::settings_tab::Preferences,
+    help: bool,
+    activity: Instant,
     settings: Settings,
     saved: Settings,
 }
@@ -43,6 +45,8 @@ impl Flipoxide {
             audio: Default::default(),
             ringing: None,
             prefs: Default::default(),
+            help: false,
+            activity: Instant::now(),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -50,6 +54,118 @@ impl Flipoxide {
     }
 }
 
+impl Flipoxide {
+    fn shortcuts(&mut self, ctx: &egui::Context, now: Instant, full: bool) {
+        use egui::Key::{
+            Comma, Escape, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Questionmark, Slash, Space, F,
+            L, R,
+        };
+        if self.ringing.is_some() || self.prefs.confirming() {
+            return;
+        }
+        let pressed = |key| {
+            ctx.input(|i|i.events.iter().any(|event|matches!(event,egui::Event::Key{key:k,pressed:true,repeat:false,..} if *k==key)))
+        };
+        if pressed(Escape) {
+            if self.help {
+                self.help = false;
+            } else if full {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+            }
+            return;
+        }
+        if ctx.wants_keyboard_input() {
+            return;
+        }
+        let modifiers = ctx.input(|i| i.modifiers);
+        if pressed(Questionmark) || (modifiers.shift && pressed(Slash)) {
+            self.help = !self.help;
+        }
+        if self.help {
+            return;
+        }
+        if modifiers.command || modifiers.ctrl {
+            if pressed(Comma) {
+                self.tab = Tab::Settings;
+            }
+            return;
+        }
+        if modifiers.alt {
+            return;
+        }
+        if pressed(F) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
+        }
+        for (key, tab) in [Num1, Num2, Num3, Num4, Num5, Num6, Num7]
+            .into_iter()
+            .zip(Tab::ALL)
+        {
+            if pressed(key) {
+                self.tab = tab;
+            }
+        }
+        match self.tab {
+            Tab::Stopwatch => {
+                if pressed(Space) {
+                    self.watch.toggle(now);
+                }
+                if pressed(R) {
+                    self.watch = Stopwatch::default();
+                }
+                if pressed(L) {
+                    self.watch.lap(now);
+                }
+            }
+            Tab::Timer => {
+                let t = &mut self.timers.items[self.timers.selected];
+                if pressed(Space) {
+                    t.toggle(now);
+                }
+                if pressed(R) {
+                    t.reset();
+                }
+            }
+            Tab::Study => {
+                if pressed(Space) {
+                    self.study.toggle(now);
+                }
+                if pressed(R) {
+                    self.study.reset();
+                }
+            }
+            _ => {}
+        }
+    }
+    fn help_overlay(&mut self, ctx: &egui::Context) {
+        if self.help {
+            let modal = egui::Modal::new(egui::Id::new("shortcuts")).show(ctx, |ui| {
+                ui.heading("Keyboard shortcuts");
+                ui.add_space(8.);
+                egui::Grid::new("keys").spacing([24., 10.]).show(ui, |ui| {
+                    for (key, label) in [
+                        ("1 – 7", "Switch tabs"),
+                        ("Space", "Start or pause"),
+                        ("R", "Reset"),
+                        ("L", "Record a lap"),
+                        ("F", "Toggle fullscreen"),
+                        ("Esc", "Leave fullscreen"),
+                        ("Ctrl + ,", "Open settings"),
+                        ("?", "Show shortcuts"),
+                    ] {
+                        ui.monospace(key);
+                        ui.label(label);
+                        ui.end_row();
+                    }
+                });
+                ui.add_space(12.);
+                ui.button("Close").clicked()
+            });
+            if modal.should_close() || modal.inner {
+                self.help = false;
+            }
+        }
+    }
+}
 impl eframe::App for Flipoxide {
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
         [0.; 4]
@@ -84,35 +200,69 @@ impl eframe::App for Flipoxide {
             });
         }
         self.countdown.tick(wall);
-        egui::TopBottomPanel::top("navigation")
-            .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 0)))
-            .show(ctx, |ui| {
-                ui.set_opacity(self.settings.appearance.opacity);
-                if let Some(tab) = tab_bar::show(ui, self.tab) {
-                    self.tab = tab;
-                }
-            });
+        let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+        if ctx.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::PointerMoved(_)
+                        | egui::Event::PointerButton { .. }
+                        | egui::Event::Key { .. }
+                        | egui::Event::MouseWheel { .. }
+                )
+            })
+        }) {
+            self.activity = now;
+        }
+        self.shortcuts(ctx, now, full);
+        let hidden = full
+            && self.settings.behavior.hide
+            && !self.help
+            && self.ringing.is_none()
+            && !matches!(self.tab, Tab::Alarm | Tab::Settings)
+            && now.duration_since(self.activity) >= Duration::from_secs(3);
+        if hidden {
+            ctx.set_cursor_icon(egui::CursorIcon::None);
+        }
+        if !hidden {
+            egui::TopBottomPanel::top("navigation")
+                .exact_height(64.)
+                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 0)))
+                .show(ctx, |ui| {
+                    ui.set_opacity(self.settings.appearance.opacity);
+                    if let Some(tab) = tab_bar::show(ui, self.tab) {
+                        self.tab = tab;
+                    }
+                });
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 12)))
             .show(ctx, |ui| {
                 ui.set_opacity(self.settings.appearance.opacity);
                 match self.tab {
                     Tab::Clock => {
-                        tabs::clock_tab::show(ui, &mut self.settings, wall, false);
+                        tabs::clock_tab::show(ui, &mut self.settings, wall, hidden);
                     }
                     Tab::Stopwatch => {
-                        tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now)
+                        tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now, hidden)
                     }
-                    Tab::Timer => tabs::timer_tab::show(ui, &mut self.timers, &self.settings, now),
-                    Tab::Countdown => {
-                        tabs::countdown_tab::show(ui, &mut self.countdown, &mut self.settings, wall)
+                    Tab::Timer => {
+                        tabs::timer_tab::show(ui, &mut self.timers, &self.settings, now, hidden)
                     }
+                    Tab::Countdown => tabs::countdown_tab::show(
+                        ui,
+                        &mut self.countdown,
+                        &mut self.settings,
+                        wall,
+                        hidden,
+                    ),
                     Tab::Study => tabs::study_tab::show(
                         ui,
                         &mut self.study,
                         &mut self.settings,
                         now,
                         wall.date_naive(),
+                        hidden,
                     ),
                     Tab::Alarm => tabs::alarm_tab::show(ui, &mut self.settings, wall),
                     Tab::Settings => {
@@ -154,6 +304,7 @@ impl eframe::App for Flipoxide {
                 .into();
             }
         } else {
+            self.help_overlay(ctx);
             self.prefs.overlays(ctx, &mut self.settings);
         }
         if self.settings.behavior.top != self.saved.behavior.top {

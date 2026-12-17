@@ -12,7 +12,14 @@ use eframe::egui::{self, Ui};
 use std::time::Instant;
 
 /// Display the current phase and daily goal.
-pub fn show(ui: &mut Ui, study: &mut Study, s: &mut Settings, now: Instant, today: NaiveDate) {
+pub fn show(
+    ui: &mut Ui,
+    study: &mut Study,
+    s: &mut Settings,
+    now: Instant,
+    today: NaiveDate,
+    hidden: bool,
+) {
     ui.vertical_centered(|ui| {
         ui.heading(format!(
             "{}   ·   Session {}",
@@ -29,8 +36,11 @@ pub fn show(ui: &mut Ui, study: &mut Study, s: &mut Settings, now: Instant, toda
         "study",
         &[Part::pair(left / 60), Part::pair(left % 60)],
         s,
-        ui.available_height() * 0.47,
+        ui.available_height() * if hidden { 1. } else { 0.47 },
     );
+    if hidden {
+        return;
+    }
     button::row(ui, 180., |ui| {
         if button::primary(ui, if study.running() { "Pause" } else { "Start" }).clicked() {
             study.toggle(now);

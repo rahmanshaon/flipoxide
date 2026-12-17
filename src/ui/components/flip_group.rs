@@ -58,6 +58,12 @@ pub fn show(
     let h = height.max(1.);
     let available = ui.available_width();
     let (area, response) = ui.allocate_exact_size(vec2(available, h), egui::Sense::hover());
+    let area = if s.behavior.drift && !s.behavior.reduced {
+        let t = ui.input(|i| i.time) as f32;
+        area.translate(vec2((t / 70.).sin(), (t / 53.).cos()) * 4.)
+    } else {
+        area
+    };
     let max = (available * 0.98 / width).min((h / rows - caption).max(1.) / (ratio + gap));
     let w = (max * 0.87 * a.scale).min(max);
     let row_h = w * (ratio + gap) + caption;

@@ -11,7 +11,7 @@ use eframe::egui::{self, Ui};
 use std::time::{Duration, Instant};
 
 /// Show the running clock and recent laps.
-pub fn show(ui: &mut Ui, w: &mut Stopwatch, s: &Settings, now: Instant) {
+pub fn show(ui: &mut Ui, w: &mut Stopwatch, s: &Settings, now: Instant, hidden: bool) {
     let d = w.elapsed(now);
     if w.running() {
         ui.ctx().request_repaint_after(Duration::from_millis(16));
@@ -24,7 +24,16 @@ pub fn show(ui: &mut Ui, w: &mut Stopwatch, s: &Settings, now: Instant) {
             ..Part::pair((d.subsec_millis() / 10) as u64)
         },
     ];
-    flip_group::show(ui, "stopwatch", &parts, s, ui.available_height() * 0.51);
+    flip_group::show(
+        ui,
+        "stopwatch",
+        &parts,
+        s,
+        ui.available_height() * if hidden { 1. } else { 0.51 },
+    );
+    if hidden {
+        return;
+    }
     button::row(ui, 252., |ui| {
         if button::primary(ui, if w.running() { "Pause" } else { "Start" }).clicked() {
             w.toggle(now);

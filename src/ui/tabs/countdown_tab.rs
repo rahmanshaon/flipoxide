@@ -12,19 +12,21 @@ use chrono::{DateTime, Datelike, Local};
 use eframe::egui::{self, Ui};
 
 /// Show a date countdown and edit named local targets.
-pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Local>) {
+pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Local>, hidden: bool) {
     c.selected = c.selected.min(s.targets.len());
-    ui.horizontal_wrapped(|ui| {
-        ui.selectable_value(&mut c.selected, 0, &c.year.name);
-        for (i, t) in s.targets.iter().enumerate() {
-            if ui
-                .selectable_value(&mut c.selected, i + 1, &t.name)
-                .clicked()
-            {
-                c.draft = t.clone();
+    if !hidden {
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut c.selected, 0, &c.year.name);
+            for (i, t) in s.targets.iter().enumerate() {
+                if ui
+                    .selectable_value(&mut c.selected, i + 1, &t.name)
+                    .clicked()
+                {
+                    c.draft = t.clone();
+                }
             }
-        }
-    });
+        });
+    }
     let target = if c.selected == 0 {
         &c.year
     } else {
@@ -48,7 +50,7 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
         ("countdown", c.selected),
         &parts,
         s,
-        (ui.available_height() - 220.).max(144.),
+        (ui.available_height() - if hidden { 80. } else { 220. }).max(144.),
     );
     ui.vertical_centered(|ui| {
         if seconds.is_none() {
@@ -75,6 +77,9 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
             );
         }
     });
+    if hidden {
+        return;
+    }
     ui.add_space(8.);
     ui.separator();
     ui.horizontal_wrapped(|ui| {
