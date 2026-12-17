@@ -24,6 +24,8 @@ pub struct Alarm {
     pub fade: bool,
     /// Next persisted occurrence, including snooze.
     pub due: Option<DateTime<Local>>,
+    /// Whether the next occurrence was set by the Snooze action.
+    pub snoozed: bool,
 }
 
 impl Default for Alarm {
@@ -38,6 +40,7 @@ impl Default for Alarm {
             volume: 0.8,
             fade: true,
             due: None,
+            snoozed: false,
         }
     }
 }
@@ -46,6 +49,7 @@ impl Alarm {
     /// Find the next valid local instant, skipping nonexistent civil times.
     pub fn schedule(&mut self, now: DateTime<Local>) {
         self.due = None;
+        self.snoozed = false;
         if !self.enabled {
             return;
         }
@@ -73,6 +77,7 @@ impl Alarm {
     pub fn dismiss(&mut self, now: DateTime<Local>, snooze: bool) {
         if snooze {
             self.due = Some(now + Duration::minutes(self.snooze as i64));
+            self.snoozed = true;
         } else {
             self.enabled = self.days.contains(&true);
             self.schedule(now);
@@ -89,6 +94,11 @@ impl Alarm {
     pub fn time(&self) -> String {
         let s = self.seconds;
         format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    }
+    /// Time of the individual occurrence, which may differ after snoozing.
+    pub fn ringing_time(&self) -> String {
+        self.due
+            .map_or_else(|| self.time(), |t| t.format("%H:%M:%S").to_string())
     }
     /// Create an alarm for one minute from now.
     pub fn upcoming(now: DateTime<Local>, tone: usize) -> Self {
@@ -137,5 +147,23 @@ mod tests {
         assert!(a.ready(now + Duration::hours(5)));
         a.dismiss(now + Duration::hours(5), false);
         assert!(!a.enabled);
+    }
+
+    #[test]
+    fn snoozed_occurrence_survives_reload_without_changing_the_alarm() {
+        let now = Local::now();
+        let mut alarm = Alarm::upcoming(now, 0);
+        let original = alarm.time();
+        alarm.dismiss(now, true);
+        let mut restored: Alarm =
+            serde_json::from_str(&serde_json::to_string(&alarm).expect("alarm JSON"))
+                .expect("saved alarm");
+        let wake = now + Duration::minutes(5);
+        assert!(restored.snoozed);
+        assert_eq!(restored.time(), original);
+        assert_eq!(restored.ringing_time(), wake.format("%H:%M:%S").to_string());
+        assert!(restored.ready(wake));
+        restored.dismiss(wake, false);
+        assert!(!restored.enabled && !restored.snoozed && restored.due.is_none());
     }
 }

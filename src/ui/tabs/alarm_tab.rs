@@ -39,7 +39,12 @@ pub fn show(ui: &mut Ui, s: &mut Settings, now: DateTime<Local>) {
                                     .desired_width(135.)
                                     .hint_text("Alarm label"),
                             );
-                            if ui.toggle_value(&mut a.enabled, "Enabled").changed() {
+                            let state = if a.enabled { "Enabled" } else { "Disabled" };
+                            if ui
+                                .toggle_value(&mut a.enabled, state)
+                                .on_hover_text("Turn this alarm on or off")
+                                .changed()
+                            {
                                 a.schedule(now);
                             }
                             if ui.button("Remove").clicked() {
@@ -47,7 +52,11 @@ pub fn show(ui: &mut Ui, s: &mut Settings, now: DateTime<Local>) {
                             }
                         });
                         if let Some(due) = a.due {
-                            ui.weak(due.format("Next   %a, %-d %b   ·   %H:%M:%S").to_string());
+                            let prefix = if a.snoozed { "Snoozed until" } else { "Next" };
+                            ui.weak(format!(
+                                "{prefix}   {}",
+                                due.format("%a, %-d %b   ·   %H:%M:%S")
+                            ));
                         }
                         ui.horizontal_wrapped(|ui| {
                             if time_picker::show(ui, &mut a.seconds, 23) {
@@ -111,9 +120,15 @@ pub fn ringing(ctx: &egui::Context, a: &Alarm, missed: bool) -> Option<bool> {
             ui.vertical_centered(|ui| {
                 ui.colored_label(
                     ui.visuals().hyperlink_color,
-                    if missed { "MISSED ALARM" } else { "ALARM" },
+                    if missed {
+                        "MISSED ALARM"
+                    } else if a.snoozed {
+                        "SNOOZED ALARM"
+                    } else {
+                        "ALARM"
+                    },
                 );
-                ui.label(RichText::new(a.time()).size(54.).strong());
+                ui.label(RichText::new(a.ringing_time()).size(54.).strong());
                 ui.heading(&a.label);
                 ui.add_space(24.);
                 if button::primary(ui, &format!("Snooze {} min", a.snooze)).clicked() {
