@@ -23,6 +23,7 @@ pub struct Flipoxide {
     study: Study,
     audio: crate::audio::Audio,
     ringing: Option<(Instant, bool)>,
+    prefs: tabs::settings_tab::Preferences,
     settings: Settings,
     saved: Settings,
 }
@@ -41,6 +42,7 @@ impl Flipoxide {
             study: Study::default(),
             audio: Default::default(),
             ringing: None,
+            prefs: Default::default(),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -49,7 +51,11 @@ impl Flipoxide {
 }
 
 impl eframe::App for Flipoxide {
+    fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
+        [0.; 4]
+    }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        crate::ui::components::card_panel::background(ctx, &self.settings);
         let now = Instant::now();
         let wall = Local::now();
         ctx.request_repaint_after(Duration::from_millis(
@@ -78,49 +84,42 @@ impl eframe::App for Flipoxide {
             });
         }
         self.countdown.tick(wall);
-        egui::TopBottomPanel::top("navigation").show(ctx, |ui| {
-            if let Some(tab) = tab_bar::show(ui, self.tab) {
-                self.tab = tab;
-            }
-        });
-        egui::CentralPanel::default().show(ctx, |ui| match self.tab {
-            Tab::Clock => {
-                tabs::clock_tab::show(ui, &mut self.settings, wall, false);
-            }
-            Tab::Stopwatch => tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now),
-            Tab::Timer => tabs::timer_tab::show(ui, &mut self.timers, &self.settings, now),
-            Tab::Countdown => {
-                tabs::countdown_tab::show(ui, &mut self.countdown, &mut self.settings, wall)
-            }
-            Tab::Study => tabs::study_tab::show(
-                ui,
-                &mut self.study,
-                &mut self.settings,
-                now,
-                wall.date_naive(),
-            ),
-            Tab::Alarm => tabs::alarm_tab::show(ui, &mut self.settings, wall),
-            Tab::Settings => {
-                for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
-                    if ui
-                        .selectable_label(self.settings.theme.index == i, *name)
-                        .on_hover_text(format!(
-                            "Digit contrast {:.1} to 1",
-                            self.settings.palette().contrast()
-                        ))
-                        .clicked()
-                    {
-                        self.settings.theme.index = i;
+        egui::TopBottomPanel::top("navigation")
+            .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 0)))
+            .show(ctx, |ui| {
+                ui.set_opacity(self.settings.appearance.opacity);
+                if let Some(tab) = tab_bar::show(ui, self.tab) {
+                    self.tab = tab;
+                }
+            });
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 12)))
+            .show(ctx, |ui| {
+                ui.set_opacity(self.settings.appearance.opacity);
+                match self.tab {
+                    Tab::Clock => {
+                        tabs::clock_tab::show(ui, &mut self.settings, wall, false);
+                    }
+                    Tab::Stopwatch => {
+                        tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now)
+                    }
+                    Tab::Timer => tabs::timer_tab::show(ui, &mut self.timers, &self.settings, now),
+                    Tab::Countdown => {
+                        tabs::countdown_tab::show(ui, &mut self.countdown, &mut self.settings, wall)
+                    }
+                    Tab::Study => tabs::study_tab::show(
+                        ui,
+                        &mut self.study,
+                        &mut self.settings,
+                        now,
+                        wall.date_naive(),
+                    ),
+                    Tab::Alarm => tabs::alarm_tab::show(ui, &mut self.settings, wall),
+                    Tab::Settings => {
+                        self.prefs.show(ui, &mut self.settings, &mut self.audio);
                     }
                 }
-                ui.checkbox(&mut self.settings.sound.tick, "Flip tick");
-                for (i, name) in crate::audio::TONES.iter().enumerate() {
-                    if ui.button(*name).clicked() {
-                        self.audio.play(Some(i), self.settings.sound.volume);
-                    }
-                }
-            }
-        });
+            });
         if ctx
             .data_mut(|d| d.remove_temp::<bool>(egui::Id::new("flip-click")))
             .is_some()
