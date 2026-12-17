@@ -313,6 +313,10 @@ impl eframe::App for Flipoxide {
             crate::ui::components::toast::feedback(ctx);
             self.help_overlay(ctx);
             self.prefs.overlays(ctx, &mut self.settings);
+            // An imported list may replace the event at the same index.
+            if self.tab != Tab::Countdown && self.settings.targets != self.saved.targets {
+                self.countdown.select(0, &self.settings.targets);
+            }
         }
         if self.settings.behavior.top != self.saved.behavior.top {
             ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(

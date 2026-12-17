@@ -13,19 +13,20 @@ use eframe::egui::{self, Ui};
 
 /// Show a date countdown and edit named local targets.
 pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Local>, hidden: bool) {
-    c.selected = c.selected.min(s.targets.len());
+    if c.selected > s.targets.len() {
+        c.select(0, &s.targets);
+    }
     if !hidden {
         egui::ScrollArea::horizontal()
             .id_salt("dates")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut c.selected, 0, &c.year.name);
+                    if ui.selectable_label(c.selected == 0, &c.year.name).clicked() {
+                        c.select(0, &s.targets);
+                    }
                     for (i, t) in s.targets.iter().enumerate() {
-                        if ui
-                            .selectable_value(&mut c.selected, i + 1, &t.name)
-                            .clicked()
-                        {
-                            c.draft = t.clone();
+                        if ui.selectable_label(c.selected == i + 1, &t.name).clicked() {
+                            c.select(i + 1, &s.targets);
                         }
                     }
                 });
@@ -121,7 +122,7 @@ pub fn show(ui: &mut Ui, c: &mut Countdown, s: &mut Settings, now: DateTime<Loca
                 );
                 if c.selected > 0 && ui.button("Remove").clicked() {
                     s.targets.remove(c.selected - 1);
-                    c.selected = 0;
+                    c.select(0, &s.targets);
                 }
             });
             if c.draft.instant().is_none() {

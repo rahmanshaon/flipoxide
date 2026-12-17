@@ -27,7 +27,7 @@ pub fn show(ui: &mut Ui, seconds: &mut u64, max_hour: u64) -> bool {
 /// Sunday-first calendar for users who prefer a weekend start.
 pub fn sunday_calendar(ui: &mut Ui, date: &mut chrono::NaiveDate) {
     use chrono::{Datelike, Days, Months};
-    let key = ui.make_persistent_id("display-month");
+    let key = ui.make_persistent_id(("display-month", *date));
     ui.menu_button(date.format("%Y-%m-%d").to_string(), |ui| {
         let mut month = ui
             .data(|d| d.get_temp::<chrono::NaiveDate>(key))

@@ -76,10 +76,24 @@ impl Countdown {
             celebration: None,
         }
     }
+    /// Keep the editable name and local date tied to the selected target.
+    pub fn select(&mut self, index: usize, saved: &[Target]) {
+        if let Some(target) = index.checked_sub(1).and_then(|i| saved.get(i)) {
+            self.selected = index;
+            self.draft = target.clone();
+        } else {
+            self.selected = 0;
+            self.draft = self.year.clone();
+        }
+    }
     /// Advance on year rollover, even when a different tab is open.
     pub fn tick(&mut self, now: DateTime<Local>) {
         if self.year.date.year() != now.year() + 1 {
+            let pristine = self.selected == 0 && self.draft == self.year;
             self.year = Target::new_year(now);
+            if pristine {
+                self.draft = self.year.clone();
+            }
             self.celebration = Some(now + chrono::Duration::seconds(12));
         }
     }
@@ -100,7 +114,25 @@ mod tests {
         assert!(progress(before) > 0.999);
         c.tick(midnight);
         assert_eq!(c.year.date.year(), 2029);
+        assert_eq!(c.draft, c.year);
         assert_eq!(progress(midnight), 0.);
         assert!(c.celebration.is_some());
+    }
+
+    #[test]
+    fn editor_follows_selection_and_recovers_from_a_removed_target() {
+        let mut c = Countdown::new(Local::now());
+        let saved = [Target {
+            name: "Afternoon".into(),
+            seconds: 15 * 3600,
+            ..c.year.clone()
+        }];
+        c.select(1, &saved);
+        assert_eq!(c.draft, saved[0]);
+        c.select(0, &saved);
+        assert_eq!(c.draft, c.year);
+        c.select(1, &[]);
+        assert_eq!(c.selected, 0);
+        assert_eq!(c.draft, c.year);
     }
 }
