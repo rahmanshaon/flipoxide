@@ -1,6 +1,9 @@
 //! Locally synthesized, softly enveloped notification sounds.
 use rodio::{buffer::SamplesBuffer, OutputStream, OutputStreamHandle, Source};
-use std::f32::consts::TAU;
+use std::{
+    f32::consts::TAU,
+    time::{Duration, Instant},
+};
 
 const RATE: u32 = 44100;
 /// Alarm and timer sound names.
@@ -10,7 +13,7 @@ pub const TONES: [&str; 3] = ["Chime", "Ripple", "Beacon"];
 #[derive(Default)]
 pub struct Audio {
     device: Option<(OutputStream, OutputStreamHandle)>,
-    failed: bool,
+    retry_at: Option<Instant>,
     ringing: Option<rodio::Sink>,
 }
 
@@ -49,38 +52,66 @@ fn samples(tone: Option<usize>) -> SamplesBuffer<f32> {
 impl Audio {
     /// Play a tone, or the short mechanical click when no tone is given.
     pub fn play(&mut self, tone: Option<usize>, gain: f32) {
-        if gain <= 0. || self.failed {
+        if gain <= 0. {
             return;
         }
         self.connect();
         if let Some((_, handle)) = &self.device {
             if let Err(err) = handle.play_raw(samples(tone).amplify(gain)) {
                 eprintln!("Playback failed: {err}");
-                self.device = None;
+                self.disconnect(Instant::now());
             }
         }
     }
     fn connect(&mut self) {
-        if self.device.is_none() && !self.failed {
-            match OutputStream::try_default() {
-                Ok(device) => self.device = Some(device),
-                Err(err) => {
-                    self.failed = true;
+        self.connect_with(Instant::now(), OutputStream::try_default);
+    }
+
+    fn disconnect(&mut self, now: Instant) {
+        self.silence();
+        self.device = None;
+        // A missing endpoint may come back after resume or a headset change.
+        // Limit retries even when the ringing overlay repaints every frame.
+        self.retry_at = Some(now + Duration::from_secs(2));
+    }
+
+    fn connect_with(
+        &mut self,
+        now: Instant,
+        open: impl FnOnce() -> Result<(OutputStream, OutputStreamHandle), rodio::StreamError>,
+    ) {
+        if self.device.is_some() || self.retry_at.is_some_and(|until| now < until) {
+            return;
+        }
+        match open() {
+            Ok(device) => {
+                self.device = Some(device);
+                self.retry_at = None;
+            }
+            Err(err) => {
+                if self.retry_at.is_none() {
                     eprintln!("Sound unavailable: {err}");
                 }
+                self.disconnect(now);
             }
         }
     }
     /// Start or adjust a looping alarm.
     pub fn ring(&mut self, tone: usize, gain: f32) {
+        if gain <= 0. {
+            self.silence();
+            return;
+        }
         self.connect();
         if self.ringing.is_none() {
             if let Some((_, handle)) = &self.device {
-                if let Ok(sink) = rodio::Sink::try_new(handle) {
-                    sink.set_volume(gain);
-                    sink.append(samples(Some(tone)).repeat_infinite());
-                    self.ringing = Some(sink);
-                }
+                let Ok(sink) = rodio::Sink::try_new(handle) else {
+                    self.disconnect(Instant::now());
+                    return;
+                };
+                sink.set_volume(gain);
+                sink.append(samples(Some(tone)).repeat_infinite());
+                self.ringing = Some(sink);
             }
         }
         if let Some(sink) = &self.ringing {
@@ -96,6 +127,20 @@ impl Audio {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_output_is_retried_after_a_bounded_delay() {
+        let now = Instant::now();
+        let mut audio = Audio::default();
+        let mut attempts = 0;
+        for ms in [0, 16, 500, 1999, 2000, 2016] {
+            audio.connect_with(now + Duration::from_millis(ms), || {
+                attempts += 1;
+                Err(rodio::StreamError::NoDevice)
+            });
+        }
+        assert_eq!(attempts, 2);
+    }
+
     #[test]
     fn sounds_have_headroom() {
         for t in [None, Some(0), Some(1), Some(2)] {
