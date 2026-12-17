@@ -23,3 +23,9 @@ For distribution, include [LICENSE](LICENSE) and the embedded font’s [OFL lice
 Pushes to `main`, pull requests and manual runs use standard Windows, macOS and Ubuntu runners. The job checks the event's public visibility before scheduling any runners and checks the live repository again before checkout. Private events skip the job. Use **Run workflow** for a fresh check because reruns reuse the original event.
 
 Before making the repository private, cancel any pending or running jobs and wait for them to stop. Keep a [zero-dollar Actions budget with paid usage blocked](https://github.com/settings/billing/budgets) as a backstop. Older commits can contain workflows without visibility checks.
+
+## Packaging
+
+After a native release build, run `python3 scripts/package.py` from the project root (`python scripts/package.py` on Windows). The archive in `target/release/` includes the executable, README and both licenses. macOS builds include an app bundle. The script does not sign or notarize builds.
+
+To prepare a GitHub release, create a draft through the Releases API. Use the Cargo version prefixed with `v` as the tag and the full `main` commit SHA as `target_commitish`. Run the Rust workflow on `main` with the numeric draft ID. Only this manual release job has write access. It checks the draft, verifies public visibility again and uploads the archives directly to the draft. Review the three files and their SHA-256 digests before publishing.
