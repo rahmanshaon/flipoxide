@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
+    /// Durable reminders and their next occurrences.
+    pub alarms: Vec<crate::engine::alarm::Alarm>,
     /// Pomodoro preferences and history.
     pub study: crate::engine::study::Plan,
     /// Saved local calendar targets.
@@ -121,6 +123,12 @@ impl Settings {
 
     /// Bound values read from editable files.
     pub fn normalize(&mut self) {
+        for a in &mut self.alarms {
+            a.tone = a.tone.min(2);
+            a.seconds = a.seconds.min(86399);
+            a.volume = a.volume.clamp(0., 1.);
+            a.snooze = a.snooze.clamp(1, 60);
+        }
         self.study.goal = self.study.goal.clamp(1, 1440);
         self.study.every = self.study.every.clamp(1, 20);
         for n in &mut self.study.minutes {

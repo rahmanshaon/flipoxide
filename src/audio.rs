@@ -11,6 +11,7 @@ pub const TONES: [&str; 3] = ["Chime", "Ripple", "Beacon"];
 pub struct Audio {
     device: Option<(OutputStream, OutputStreamHandle)>,
     failed: bool,
+    ringing: Option<rodio::Sink>,
 }
 
 fn samples(tone: Option<usize>) -> SamplesBuffer<f32> {
@@ -51,7 +52,16 @@ impl Audio {
         if gain <= 0. || self.failed {
             return;
         }
-        if self.device.is_none() {
+        self.connect();
+        if let Some((_, handle)) = &self.device {
+            if let Err(err) = handle.play_raw(samples(tone).amplify(gain)) {
+                eprintln!("Playback failed: {err}");
+                self.device = None;
+            }
+        }
+    }
+    fn connect(&mut self) {
+        if self.device.is_none() && !self.failed {
             match OutputStream::try_default() {
                 Ok(device) => self.device = Some(device),
                 Err(err) => {
@@ -60,12 +70,26 @@ impl Audio {
                 }
             }
         }
-        if let Some((_, handle)) = &self.device {
-            if let Err(err) = handle.play_raw(samples(tone).amplify(gain)) {
-                eprintln!("Playback failed: {err}");
-                self.device = None;
+    }
+    /// Start or adjust a looping alarm.
+    pub fn ring(&mut self, tone: usize, gain: f32) {
+        self.connect();
+        if self.ringing.is_none() {
+            if let Some((_, handle)) = &self.device {
+                if let Ok(sink) = rodio::Sink::try_new(handle) {
+                    sink.set_volume(gain);
+                    sink.append(samples(Some(tone)).repeat_infinite());
+                    self.ringing = Some(sink);
+                }
             }
         }
+        if let Some(sink) = &self.ringing {
+            sink.set_volume(gain);
+        }
+    }
+    /// Stop the current alarm immediately.
+    pub fn silence(&mut self) {
+        self.ringing = None;
     }
 }
 

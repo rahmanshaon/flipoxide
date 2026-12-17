@@ -22,6 +22,7 @@ pub struct Flipoxide {
     countdown: Countdown,
     study: Study,
     audio: crate::audio::Audio,
+    ringing: Option<(Instant, bool)>,
     settings: Settings,
     saved: Settings,
 }
@@ -39,6 +40,7 @@ impl Flipoxide {
             countdown: Countdown::new(Local::now()),
             study: Study::default(),
             audio: Default::default(),
+            ringing: None,
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -97,6 +99,7 @@ impl eframe::App for Flipoxide {
                 now,
                 wall.date_naive(),
             ),
+            Tab::Alarm => tabs::alarm_tab::show(ui, &mut self.settings, wall),
             Tab::Settings => {
                 for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
                     if ui
@@ -117,15 +120,40 @@ impl eframe::App for Flipoxide {
                     }
                 }
             }
-            _ => {
-                ui.centered_and_justified(|ui| ui.heading(self.tab.name()));
-            }
         });
         if ctx
             .data_mut(|d| d.remove_temp::<bool>(egui::Id::new("flip-click")))
             .is_some()
         {
             self.audio.play(None, self.settings.sound.volume);
+        }
+        if let Some(index) = self.settings.alarms.iter_mut().position(|a| a.ready(wall)) {
+            let a = &mut self.settings.alarms[index];
+            let (started, missed) = *self.ringing.get_or_insert_with(|| {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                    egui::UserAttentionType::Critical,
+                ));
+                (now, a.due.is_some_and(|t| (wall - t).num_seconds() > 60))
+            });
+            let gain = if a.fade {
+                (now.duration_since(started).as_secs_f32() / 30.).clamp(0.08, 1.)
+            } else {
+                1.
+            };
+            self.audio
+                .ring(a.tone, a.volume * self.settings.sound.volume * gain);
+            if let Some(snooze) = tabs::alarm_tab::ringing(ctx, a, missed) {
+                self.audio.silence();
+                a.dismiss(wall, snooze);
+                self.ringing = None;
+                self.notice = if snooze {
+                    "Alarm snoozed"
+                } else {
+                    "Alarm dismissed"
+                }
+                .into();
+            }
         }
         if self.settings != self.saved {
             self.settings.palette().apply(ctx);
