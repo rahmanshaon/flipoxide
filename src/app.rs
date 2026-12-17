@@ -153,6 +153,8 @@ impl eframe::App for Flipoxide {
                 }
                 .into();
             }
+        } else {
+            self.prefs.overlays(ctx, &mut self.settings);
         }
         if self.settings.behavior.top != self.saved.behavior.top {
             ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(

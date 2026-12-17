@@ -152,3 +152,68 @@ impl Settings {
         self.sound.timer = self.sound.timer.min(2);
     }
 }
+
+/// Preference groups that can be reset without erasing personal records.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Section {
+    /// Display controls.
+    Appearance,
+    /// Preset and custom swatches.
+    Theme,
+    /// Clock and window controls.
+    Behavior,
+    /// Volume and tone controls.
+    Sound,
+    /// All groups.
+    All,
+}
+
+impl Settings {
+    /// Copy just the selected preferences, retaining schedules and focus records.
+    pub fn restore(&mut self, section: Section, source: &Self) {
+        use Section::*;
+        if matches!(section, Appearance | All) {
+            self.appearance = source.appearance.clone();
+        }
+        if matches!(section, Theme | All) {
+            self.theme = source.theme.clone();
+        }
+        if matches!(section, Behavior | All) {
+            self.behavior = source.behavior.clone();
+            self.bounds = source.bounds;
+        }
+        if matches!(section, Sound | All) {
+            self.sound = source.sound.clone();
+        }
+        if section == All {
+            let days = std::mem::take(&mut self.study.days);
+            self.study = source.study.clone();
+            self.study.days = days;
+        }
+    }
+    /// Reset one group or all preferences to factory defaults.
+    pub fn reset(&mut self, section: Section) {
+        self.restore(section, &Self::default());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn section_reset_and_undo_preserve_unrelated_data() {
+        let mut s = Settings::default();
+        s.theme.index = 3;
+        s.sound.tick = true;
+        s.alarms.push(Default::default());
+        let saved = s.clone();
+        s.reset(Section::Theme);
+        assert_eq!(s.theme, Theme::default());
+        assert!(s.sound.tick);
+        s.restore(Section::Theme, &saved);
+        assert_eq!(s, saved);
+        s.reset(Section::All);
+        assert_eq!(s.sound, Sound::default());
+        assert_eq!(s.alarms.len(), 1);
+    }
+}

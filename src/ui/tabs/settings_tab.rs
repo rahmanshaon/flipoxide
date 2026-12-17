@@ -1,4 +1,5 @@
 //! Searchable preference sections and a live flip preview.
+use crate::state::settings::Section;
 use crate::{
     audio::{Audio, TONES},
     state::settings::Settings,
@@ -14,6 +15,8 @@ use eframe::egui::{self, Ui};
 #[derive(Default)]
 pub struct Preferences {
     query: String,
+    pending: Option<Section>,
+    undo: Option<(Section, Settings, f64)>,
 }
 
 fn choices(ui: &mut Ui, title: &str, index: &mut usize, items: &[&str]) {
@@ -188,12 +191,15 @@ impl Preferences {
         egui::ScrollArea::vertical().auto_shrink([false,false]).show(ui,|ui|{
             if matches("appearance layout horizontal stacked compact minimal card size scale corner radius gap hinges shadows font speed duration flip style background gradient solid window opacity"){
                 card_panel::show(ui,"Appearance",|ui|appearance(ui,s));
+                if ui.small_button("Reset appearance").clicked(){self.pending=Some(Section::Appearance);}
             }
             if matches("theme colors palette preset custom card digit background accent hinge black light midnight blue retro orange solarized neon forest wood"){
                 card_panel::show(ui,"Theme",|ui|themes(ui,s));
+                if ui.small_button("Reset theme").clicked(){self.pending=Some(Section::Theme);}
             }
             if matches("behavior startup start tab clock time hour 12 24 date format week day sunday monday always on top fullscreen window position size remember auto hide burn in pixel drift reduce motion seconds timezone"){
                 card_panel::show(ui,"Behavior",|ui|behavior(ui,s));
+                if ui.small_button("Reset behavior").clicked(){self.pending=Some(Section::Behavior);}
             }
             if matches("sound audio flip tick alarm timer test master volume tone"){
                 card_panel::show(ui,"Sound",|ui|{
@@ -208,6 +214,11 @@ impl Preferences {
                         }
                     });
                 });
+                if ui.small_button("Reset sound").clicked(){self.pending=Some(Section::Sound);}
+            }
+            if matches("reset defaults all global"){
+                ui.add_space(12.);
+                if ui.button("Reset all settings").clicked(){self.pending=Some(Section::All);}
             }
             if !found.get(){ui.weak("No matching settings. Try a shorter search.");}
         });
@@ -252,5 +263,45 @@ fn behavior(ui: &mut Ui, s: &mut Settings) {
         (&mut b.reduced, "Reduce motion"),
     ] {
         ui.checkbox(value, label);
+    }
+}
+impl Preferences {
+    /// Block shortcuts while confirming a reset.
+    pub fn confirming(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// Handle confirmation and time-limited undo across tab changes.
+    pub fn overlays(&mut self, ctx: &egui::Context, s: &mut Settings) {
+        let now = ctx.input(|i| i.time);
+        if let Some(section) = self.pending {
+            let modal=egui::Modal::new(egui::Id::new("reset")).show(ctx,|ui|{
+                ui.set_max_width((ctx.screen_rect().width()-64.).min(380.));
+                let label=if section==Section::All{"all preferences".to_owned()}else{format!("{section:?}").to_lowercase()};
+                ui.heading(format!("Reset {label}?"));
+                ui.label("This restores default values. Alarms, countdowns and focus history will be kept.");
+                ui.horizontal(|ui|{
+                    if ui.button("Cancel").clicked(){self.pending=None;}
+                    if crate::ui::components::button::primary(ui,"Reset").clicked(){
+                        self.undo=Some((section,s.clone(),now+8.));
+                        s.reset(section);
+                        self.pending=None;
+                    }
+                });
+            });
+            if modal.should_close() {
+                self.pending = None;
+            }
+        }
+        if !self.confirming() {
+            if let Some((section, backup, until)) = &self.undo {
+                if now >= *until {
+                    self.undo = None;
+                } else if crate::ui::components::toast::show(ctx, "Defaults restored", "Undo") {
+                    s.restore(*section, backup);
+                    self.undo = None;
+                }
+            }
+        }
     }
 }
