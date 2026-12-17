@@ -1,6 +1,7 @@
 //! Desktop shell and navigation.
 use crate::engine::countdown::Countdown;
 use crate::engine::stopwatch::Stopwatch;
+use crate::engine::study::Study;
 use crate::engine::timer::Timers;
 use crate::ui::tabs;
 use crate::{
@@ -19,6 +20,7 @@ pub struct Flipoxide {
     timers: Timers,
     notice: String,
     countdown: Countdown,
+    study: Study,
     settings: Settings,
     saved: Settings,
 }
@@ -34,6 +36,7 @@ impl Flipoxide {
             timers: Timers::default(),
             notice: String::new(),
             countdown: Countdown::new(Local::now()),
+            study: Study::default(),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -48,6 +51,9 @@ impl eframe::App for Flipoxide {
         ctx.request_repaint_after(Duration::from_millis(
             1000 - wall.timestamp_subsec_millis() as u64,
         ));
+        if self.study.tick(&mut self.settings.study, now, wall) {
+            self.notice = format!("Phase complete · {} next", self.study.label());
+        }
         for t in &mut self.timers.items {
             if t.tick(now) {
                 self.notice = format!("{} finished", t.name);
@@ -78,6 +84,13 @@ impl eframe::App for Flipoxide {
             Tab::Countdown => {
                 tabs::countdown_tab::show(ui, &mut self.countdown, &mut self.settings, wall)
             }
+            Tab::Study => tabs::study_tab::show(
+                ui,
+                &mut self.study,
+                &mut self.settings,
+                now,
+                wall.date_naive(),
+            ),
             Tab::Settings => {
                 for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
                     if ui

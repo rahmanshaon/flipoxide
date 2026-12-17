@@ -2,4 +2,5 @@
 pub mod clock_tab;
 pub mod countdown_tab;
 pub mod stopwatch_tab;
+pub mod study_tab;
 pub mod timer_tab;

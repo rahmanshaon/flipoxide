@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
+    /// Pomodoro preferences and history.
+    pub study: crate::engine::study::Plan,
     /// Saved local calendar targets.
     pub targets: Vec<crate::engine::countdown::Target>,
     /// Palette selection.
@@ -119,6 +121,11 @@ impl Settings {
 
     /// Bound values read from editable files.
     pub fn normalize(&mut self) {
+        self.study.goal = self.study.goal.clamp(1, 1440);
+        self.study.every = self.study.every.clamp(1, 20);
+        for n in &mut self.study.minutes {
+            *n = (*n).clamp(1, 240);
+        }
         self.theme.index = self.theme.index.min(8);
         let a = &mut self.appearance;
         a.scale = a.scale.clamp(0.4, 1.5);
