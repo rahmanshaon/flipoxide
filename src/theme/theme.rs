@@ -2,7 +2,7 @@
 use eframe::egui::{self, Color32, Stroke};
 
 /// Display colors as portable 24-bit RGB values.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Palette {
     /// Window fill.
     pub background: u32,

@@ -2,7 +2,7 @@
 use eframe::egui::{self, vec2, Color32, Pos2, Stroke, Ui};
 
 /// Available destinations, in keyboard order.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
     /// Local wall clock.
     #[default]

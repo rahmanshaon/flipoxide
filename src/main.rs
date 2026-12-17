@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod state;
 mod theme;
 mod ui;
 
@@ -16,8 +17,10 @@ fn main() -> eframe::Result {
         "Flipoxide",
         options,
         Box::new(|cc| {
-            theme::presets::preset(0).apply(&cc.egui_ctx);
-            Ok(Box::<app::Flipoxide>::default())
+            Ok(Box::new(app::Flipoxide::new(
+                &cc.egui_ctx,
+                state::persistence::load(),
+            )))
         }),
     )
 }
