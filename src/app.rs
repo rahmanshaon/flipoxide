@@ -63,10 +63,23 @@ impl Flipoxide {
         if self.ringing.is_some() || self.prefs.confirming() {
             return;
         }
-        let pressed = |key| {
-            ctx.input(|i|i.events.iter().any(|event|matches!(event,egui::Event::Key{key:k,pressed:true,repeat:false,..} if *k==key)))
+        // A full key chord can arrive in one frame. Use its original modifiers,
+        // even if the user has already released Ctrl or Shift by repaint time.
+        let modifiers_for = |wanted| {
+            ctx.input(|i| {
+                i.events.iter().find_map(|event| match event {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                        ..
+                    } if *key == wanted => Some(*modifiers),
+                    _ => None,
+                })
+            })
         };
-        if pressed(Escape) {
+        if modifiers_for(Escape).is_some() {
             if self.help {
                 self.help = false;
             } else if full {
@@ -77,20 +90,17 @@ impl Flipoxide {
         if ctx.wants_keyboard_input() {
             return;
         }
-        let modifiers = ctx.input(|i| i.modifiers);
-        if pressed(Questionmark) || (modifiers.shift && pressed(Slash)) {
+        let pressed = |key| modifiers_for(key).is_some_and(|m| !m.command && !m.ctrl && !m.alt);
+        if pressed(Questionmark)
+            || modifiers_for(Slash).is_some_and(|m| m.shift && !m.ctrl && !m.alt && !m.command)
+        {
             self.help = !self.help;
         }
         if self.help {
             return;
         }
-        if modifiers.command || modifiers.ctrl {
-            if pressed(Comma) {
-                self.tab = Tab::Settings;
-            }
-            return;
-        }
-        if modifiers.alt {
+        if modifiers_for(Comma).is_some_and(|m| (m.command || m.ctrl) && !m.alt) {
+            self.tab = Tab::Settings;
             return;
         }
         if pressed(F) {
@@ -344,6 +354,35 @@ impl eframe::App for Flipoxide {
                 );
             }
             self.saved = self.settings.clone();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortcut_uses_modifiers_at_key_down() {
+        let ctx = egui::Context::default();
+        let mut app = Flipoxide::new(&ctx, Settings::default());
+        for (key, expected) in [
+            (egui::Key::Num2, Tab::Clock),
+            (egui::Key::Comma, Tab::Settings),
+        ] {
+            let input = egui::RawInput {
+                modifiers: egui::Modifiers::NONE,
+                events: vec![egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::CTRL,
+                }],
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| app.shortcuts(ctx, Instant::now(), false));
+            assert_eq!(app.tab, expected);
         }
     }
 }
