@@ -32,7 +32,7 @@ fn fold(t: f32, linear: bool) -> (bool, f32) {
 }
 
 /// Paint a digit, returning true on the frame a flip begins.
-pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings) -> bool {
+pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings, instant: bool) -> bool {
     let a = &s.appearance;
     let now = ui.input(|i| i.time);
     let (state, changed) = ui.ctx().data_mut(|data| {
@@ -52,7 +52,8 @@ pub fn paint(ui: &Ui, id: Id, r: Rect, value: u8, s: &Settings) -> bool {
         (*flip, changed)
     });
     let progress = ((now - state.start) * 1000. / a.speed as f64) as f32;
-    let active = state.old != value && progress < 1. && !s.behavior.reduced && a.style != 2;
+    let active =
+        !instant && state.old != value && progress < 1. && !s.behavior.reduced && a.style != 2;
     let p = ui.painter();
     let palette = s.palette();
     let bg = rgb(palette.card);

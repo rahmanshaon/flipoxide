@@ -47,17 +47,21 @@ impl eframe::App for Flipoxide {
                     }
                 }
             } else {
-                let now = ctx.input(|i| i.time);
-                let rect =
-                    egui::Rect::from_center_size(ui.max_rect().center(), egui::vec2(152., 218.));
-                crate::ui::components::flip_digit::paint(
+                let t = ctx.input(|i| i.time) as u64;
+                use crate::ui::components::flip_group::{show, Part};
+                let h = ui.available_height();
+                show(
                     ui,
-                    ui.id(),
-                    rect,
-                    now as u8 % 10,
+                    "demo",
+                    &[
+                        Part::pair(t / 3600),
+                        Part::pair(t / 60 % 60),
+                        Part::pair(t % 60),
+                    ],
                     &self.settings,
+                    h,
                 );
-                ctx.request_repaint_after(std::time::Duration::from_millis(1000));
+                ctx.request_repaint_after(std::time::Duration::from_secs(1));
             }
         });
         if self.settings != self.saved {
