@@ -2,6 +2,8 @@
 
 Use stable Rust 1.99 or newer with the native linker for your platform. Linux requires the ALSA development headers and a graphical desktop. The Ubuntu package list is in [the CI workflow](.github/workflows/ci.yml).
 
+Windows builds embed [the application icon](assets/flipoxide.ico) using the Windows SDK resource compiler with MSVC or MinGW's `windres` with GNU Rust. The [SVG source](assets/flipoxide.svg) is included for editing.
+
 Run these checks from the repository root on each target operating system.
 
 ```sh

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Flipoxide</title>
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#373940"/>
+      <stop offset="1" stop-color="#101115"/>
+    </linearGradient>
+    <linearGradient id="upper" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffab81"/>
+      <stop offset="1" stop-color="#ff8560"/>
+    </linearGradient>
+    <linearGradient id="lower" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#eb5d40"/>
+      <stop offset="1" stop-color="#ff8762"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="54" fill="url(#frame)"/>
+  <path fill="url(#upper)" d="M26 117V64Q26 26 64 26H192Q230 26 230 64V117Q230 123 224 123H32Q26 123 26 117Z"/>
+  <path fill="url(#lower)" d="M26 139Q26 133 32 133H224Q230 133 230 139V192Q230 230 192 230H64Q26 230 26 192Z"/>
+  <path fill="#18191d" d="M81 123V60H183V90H115V123ZM81 133H168V159H115V200H81Z"/>
+  <g fill="#1c1d22">
+    <rect x="17" y="106" width="23" height="44" rx="7"/>
+    <rect x="216" y="106" width="23" height="44" rx="7"/>
+  </g>
+  <path d="M29 112V144M227 112V144" stroke="#55565d" stroke-width="4" stroke-linecap="round"/>
+</svg>

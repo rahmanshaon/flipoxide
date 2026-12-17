@@ -18,6 +18,21 @@ use eframe::egui;
 use std::time::Instant;
 
 #[test]
+fn window_icon_uses_the_full_size_transparent_frame() -> image::ImageResult<()> {
+    let icon = crate::app_icon()?;
+    assert_eq!((icon.width, icon.height), (256, 256));
+    assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+    assert_eq!(icon.rgba[3], 0);
+    assert!(icon
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|pixel| pixel[3] == 255));
+    Ok(())
+}
+
+#[test]
 fn render_all_views_at_small_and_4k_sizes() {
     let ctx = egui::Context::default();
     flip_digit::install(&ctx);
