@@ -1,5 +1,6 @@
 //! Desktop shell and navigation.
 use crate::engine::stopwatch::Stopwatch;
+use crate::engine::timer::Timers;
 use crate::ui::tabs;
 use crate::{
     state::{persistence, settings::Settings},
@@ -14,6 +15,8 @@ use std::time::Instant;
 pub struct Flipoxide {
     tab: Tab,
     watch: Stopwatch,
+    timers: Timers,
+    notice: String,
     settings: Settings,
     saved: Settings,
 }
@@ -26,6 +29,8 @@ impl Flipoxide {
 
         Self {
             watch: Stopwatch::default(),
+            timers: Timers::default(),
+            notice: String::new(),
             tab: settings.behavior.start,
             saved: settings.clone(),
             settings,
@@ -40,6 +45,21 @@ impl eframe::App for Flipoxide {
         ctx.request_repaint_after(Duration::from_millis(
             1000 - wall.timestamp_subsec_millis() as u64,
         ));
+        for t in &mut self.timers.items {
+            if t.tick(now) {
+                self.notice = format!("{} finished", t.name);
+            }
+        }
+        if !self.notice.is_empty() {
+            egui::TopBottomPanel::bottom("notice").show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(&self.notice);
+                    if ui.button("Dismiss").clicked() {
+                        self.notice.clear();
+                    }
+                });
+            });
+        }
         egui::TopBottomPanel::top("navigation").show(ctx, |ui| {
             if let Some(tab) = tab_bar::show(ui, self.tab) {
                 self.tab = tab;
@@ -50,6 +70,7 @@ impl eframe::App for Flipoxide {
                 tabs::clock_tab::show(ui, &mut self.settings, wall, false);
             }
             Tab::Stopwatch => tabs::stopwatch_tab::show(ui, &mut self.watch, &self.settings, now),
+            Tab::Timer => tabs::timer_tab::show(ui, &mut self.timers, &self.settings, now),
             Tab::Settings => {
                 for (i, name) in crate::theme::presets::NAMES.iter().enumerate() {
                     if ui
