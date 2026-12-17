@@ -17,3 +17,9 @@ cargo build --locked --release
 The executable is `target/release/flipoxide.exe` on Windows and `target/release/flipoxide` on macOS and Linux. To omit desktop notifications, build with `cargo build --locked --release --no-default-features`.
 
 For distribution, include [LICENSE](LICENSE) and the embedded font’s [OFL license](assets/OFL.txt). Verify audio output, a timer notification, alarm snooze and window restoration on each target desktop before packaging.
+
+## GitHub Actions
+
+Pushes to `main`, pull requests and manual runs use standard Windows, macOS and Ubuntu runners. The job checks the event's public visibility before scheduling any runners and checks the live repository again before checkout. Private events skip the job. Use **Run workflow** for a fresh check because reruns reuse the original event.
+
+Before making the repository private, cancel any pending or running jobs and wait for them to stop. Keep a [zero-dollar Actions budget with paid usage blocked](https://github.com/settings/billing/budgets) as a backstop. Older commits can contain workflows without visibility checks.

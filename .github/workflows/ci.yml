@@ -2,20 +2,35 @@ name: Rust
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   check:
+    # A rerun reuses the original event. Start a fresh manual run instead.
+    if: >-
+      github.event.repository.visibility == 'public' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      github.run_attempt == '1'
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
+      - name: Recheck visibility after waiting for a runner
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = public
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install Linux development packages
         if: runner.os == 'Linux'
         run: |
