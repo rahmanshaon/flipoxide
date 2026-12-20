@@ -1,6 +1,6 @@
 [package]
 name = "flipoxide"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.99"
 license = "MIT"
@@ -16,6 +16,13 @@ notifications = ["dep:notify-rust", "dep:windows-registry"]
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = { version = "0.6", optional = true }
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
+wgpu = { version = "24", default-features = false, features = ["dx12"] }
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "accesskit"] }
 
 [build-dependencies]
 winresource = { version = "0.1", default-features = false }
@@ -30,4 +37,3 @@ chrono = { version = "0.4", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 directories = "6"
-eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "accesskit"] }

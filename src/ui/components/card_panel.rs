@@ -19,7 +19,9 @@ pub fn background(ctx: &egui::Context, s: &Settings) {
         (r.right_bottom(), c),
         (r.left_bottom(), c),
     ] {
-        mesh.colored_vertex(pt, color.gamma_multiply(s.appearance.opacity));
+        #[cfg(not(windows))]
+        let color = color.gamma_multiply(s.appearance.opacity);
+        mesh.colored_vertex(pt, color);
     }
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);

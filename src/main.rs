@@ -10,6 +10,8 @@ mod smoke;
 mod state;
 mod theme;
 mod ui;
+#[cfg(windows)]
+mod windows;
 
 fn app_icon() -> image::ImageResult<eframe::egui::IconData> {
     let icon = image::load_from_memory_with_format(
@@ -27,7 +29,7 @@ fn app_icon() -> image::ImageResult<eframe::egui::IconData> {
 fn main() -> eframe::Result {
     let settings = state::persistence::load();
     let mut viewport = eframe::egui::ViewportBuilder::default()
-        .with_transparent(true)
+        .with_transparent(!cfg!(windows))
         .with_inner_size([1120., 720.])
         .with_min_inner_size([350., 420.])
         .with_fullscreen(settings.behavior.fullscreen);
@@ -45,6 +47,8 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions {
         viewport,
+        #[cfg(windows)]
+        wgpu_options: windows::graphics(),
         ..Default::default()
     };
     eframe::run_native(

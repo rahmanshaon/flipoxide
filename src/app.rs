@@ -28,6 +28,8 @@ pub struct Flipoxide {
     activity: Instant,
     settings: Settings,
     saved: Settings,
+    #[cfg(windows)]
+    window_opacity: crate::windows::Opacity,
 }
 
 impl Flipoxide {
@@ -49,6 +51,8 @@ impl Flipoxide {
             activity: Instant::now(),
             tab: settings.behavior.start,
             saved: settings.clone(),
+            #[cfg(windows)]
+            window_opacity: Default::default(),
             settings,
         }
     }
@@ -180,7 +184,10 @@ impl eframe::App for Flipoxide {
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
         [0.; 4]
     }
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        self.window_opacity
+            .apply(_frame, self.settings.appearance.opacity);
         crate::ui::components::card_panel::background(ctx, &self.settings);
         let now = Instant::now();
         let wall = Local::now();
@@ -234,6 +241,7 @@ impl eframe::App for Flipoxide {
                 .exact_height(64.)
                 .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 0)))
                 .show(ctx, |ui| {
+                    #[cfg(not(windows))]
                     ui.set_opacity(self.settings.appearance.opacity);
                     if let Some(tab) = tab_bar::show(ui, self.tab, &mut self.help) {
                         self.tab = tab;
@@ -243,6 +251,7 @@ impl eframe::App for Flipoxide {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 12)))
             .show(ctx, |ui| {
+                #[cfg(not(windows))]
                 ui.set_opacity(self.settings.appearance.opacity);
                 match self.tab {
                     Tab::Clock => {
