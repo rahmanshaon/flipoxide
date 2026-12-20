@@ -20,7 +20,9 @@ Flipoxide is a desktop app for Windows, macOS and Linux. Timers, study sessions 
 
 ## Installation
 
-Download the archive for your operating system and processor from [GitHub Releases](https://github.com/rahmanshaon/flipoxide/releases/latest). Extract it and open `flipoxide.exe` on Windows, `Flipoxide.app` on macOS or `flipoxide` on Linux. The Windows and macOS builds have no publisher signature.
+**Windows 10 or 11 (x64)** — Open [the latest release](https://github.com/rahmanshaon/flipoxide/releases/latest), download the `Flipoxide-Setup` file ending in `.exe`, then double-click it and select **Install**. Windows may show “Unknown publisher” because the installer is unsigned.
+
+**Portable downloads** — Choose the Windows ZIP or the macOS or Linux archive from [GitHub Releases](https://github.com/rahmanshaon/flipoxide/releases). Extract it and open `flipoxide.exe` on Windows, `Flipoxide.app` on macOS or `flipoxide` on Linux. The Windows and macOS builds have no publisher signature.
 
 To build from source, install stable Rust 1.99 or newer and a native linker. On Linux, install the ALSA, X11, Wayland and OpenGL development packages listed in the [CI workflow](.github/workflows/ci.yml).
 
